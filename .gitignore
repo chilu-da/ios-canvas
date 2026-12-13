@@ -1,0 +1,7 @@
+node_modules/
+.openai/
+.DS_Store
+dist/glass-ui.css
+dist/glass-ui.js
+dist/glass-ui.js.LEGAL.txt
+dist/THIRD_PARTY_NOTICES.txt

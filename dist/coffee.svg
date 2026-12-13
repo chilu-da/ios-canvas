@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="300" viewBox="0 0 500 300">
+<defs>
+ <linearGradient id="table" x2="1" y2="1"><stop stop-color="#e4c5a5"/><stop offset="1" stop-color="#aa7657"/></linearGradient>
+ <radialGradient id="ceramic"><stop stop-color="#fff0dd"/><stop offset=".82" stop-color="#e8c4a4"/><stop offset=".92" stop-color="#f9e4cc"/><stop offset="1" stop-color="#c18663"/></radialGradient>
+ <radialGradient id="coffee" cx=".39" cy=".35" r=".66"><stop stop-color="#ddaa70"/><stop offset=".78" stop-color="#ac6134"/><stop offset=".96" stop-color="#793514"/><stop offset="1" stop-color="#5f2f16"/></radialGradient>
+ <filter id="shadow" x="-50%" y="-50%" width="220%" height="220%"><feGaussianBlur stdDeviation="10"/></filter>
+ <filter id="grain"><feTurbulence baseFrequency=".8" numOctaves="3" stitchTiles="stitch"/></filter>
+ <linearGradient id="light"><stop stop-color="#fff5d1" stop-opacity=".72"/><stop offset="1" stop-color="#fff5d1" stop-opacity="0"/></linearGradient>
+</defs>
+<path fill="url(#table)" d="M0 0h500v300H0z"/>
+<path fill="#ead2b7" d="M0 0h250L120 300H0z" opacity=".52"/>
+<path fill="url(#light)" d="M15 0h114L29 300H0v-60zm157 0h88L143 300H59z" opacity=".57"/>
+<path d="M0 246q109-13 200 5t300-2m-500 4q121-8 204 7t296 1M4 27q66 10 191 3t300 5" fill="none" stroke="#774e37" opacity=".18"/>
+<path d="M405 21l95 38v241H340l-42-42z" fill="#f6dbc0" opacity=".53"/>
+<path d="M421 32l79 31m-93-9 93 33m-104-7 104 32m-114-10 114 35m-125-9 125 34m-140-7 140 32m-154-5 154 30m-165-4 165 30" fill="none" stroke="#a8775a" opacity=".22"/>
+<ellipse cx="287" cy="175" rx="143" ry="120" fill="#4e281b" opacity=".55" filter="url(#shadow)"/>
+<circle cx="257" cy="146" r="125" fill="url(#ceramic)" stroke="#e9c8a5" stroke-width="2"/>
+<circle cx="257" cy="146" r="108" fill="none" stroke="#bc8b6b" opacity=".35"/>
+<ellipse cx="267" cy="156" rx="88" ry="85" fill="#633f2e" opacity=".52" filter="url(#shadow)"/>
+<path d="M312 85q41-27 56 0 15 29-33 52l-9-14q32-17 28-32-4-13-33 6z" fill="#f4dfc5" stroke="#bb8b6c" stroke-width="2"/>
+<circle cx="247" cy="138" r="87" fill="#f8ead9" stroke="#c79b75" stroke-width="2"/>
+<circle cx="247" cy="138" r="77" fill="url(#coffee)"/>
+<g fill="#fff0d1" opacity=".93" transform="rotate(-22 247 138)">
+<path d="M245 186q4-25 3-53l-4-2q0 30-6 53z"/>
+<path d="M245 168q-31 6-48-17 17-10 49 14 29-26 53-17-16 26-54 20z"/>
+<path d="M246 151q-32 5-48-20 24-9 48 16 23-28 47-22-10 25-47 26z"/>
+<path d="M247 133q-30 6-42-17 24-7 42 14 16-23 41-20-10 24-41 23z"/>
+<path d="M248 116q-22 4-28-15 18-4 28 12 15-21 32-13-7 18-32 16z"/>
+<path d="M248 103c-25-13-12-30 0-19 14-12 25 3 0 19z"/>
+</g>
+<path fill="#fff" opacity=".12" filter="url(#grain)" d="M0 0h500v300H0z"/>
+</svg>

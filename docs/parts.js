@@ -1,0 +1,128 @@
+export const parts = {
+  nav: {name:'ナビゲーション', group:'操作', icon:'layout', w:354, h:46, label:'メニュー'},
+  tabs: {name:'タブバー', group:'操作', icon:'tabs', w:330, h:59, label:'ホーム / メニュー'},
+  button: {name:'ボタン', group:'操作', icon:'button', w:170, h:48, label:'続ける'},
+  search: {name:'検索フィールド', group:'操作', icon:'search', w:354, h:48, label:'検索'},
+  toggle: {name:'スイッチ', group:'操作', icon:'toggle', w:354, h:48, label:'通知'},
+  title: {name:'大見出し', group:'コンテンツ', icon:'text', w:354, h:52, label:'見出し'},
+  caption: {name:'テキスト', group:'コンテンツ', icon:'align', w:354, h:28, label:'テキスト'},
+  photo: {name:'画像', group:'コンテンツ', icon:'image', w:354, h:200, label:'コーヒーのイラスト'},
+  list: {name:'リスト項目', group:'コンテンツ', icon:'list', w:354, h:62, label:'リスト項目'},
+  divider: {name:'区切り線', group:'コンテンツ', icon:'minus', w:354, h:4, label:''},
+};
+
+const paths = {
+  iris:'<path d="M12 3C10 8 8 10 3 12c5 2 7 4 9 9 2-5 4-7 9-9-5-2-7-4-9-9Z"/><circle cx="12" cy="12" r="3"/>',
+  chevronDown:'<path d="m6 9 6 6 6-6"/>', chevron:'<path d="m9 6 6 6-6 6"/>', back:'<path d="m15 6-6 6 6 6"/>',
+  undo:'<path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12" transform="translate(0 -2)"/>', redo:'<path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12" transform="translate(24 -2) scale(-1 1)"/>',
+  upload:'<path d="M12 15V3m-4 4 4-4 4 4M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/>', download:'<path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/>',
+  play:'<path d="m9 5 12 7-12 7z" fill="currentColor" stroke="none"/>', phone:'<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>', close:'<path d="m6 6 12 12M18 6 6 18"/>',
+  layout:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 5v14"/>', tabs:'<rect x="3" y="7" width="18" height="10" rx="5"/><path d="M9 12h.01m6 0h.01"/>',
+  button:'<rect x="3" y="7" width="18" height="10" rx="5"/><path d="M9 12h6"/>', text:'<path d="m4 19 7-14 7 14M7 14h8m4 5h3"/>',
+  align:'<path d="M4 6h16M4 12h16M4 18h10"/>', list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.3"/><path d="m4 17 5-4 4 4 4-6 4 5"/>',
+  search:'<circle cx="10.5" cy="10.5" r="5.8"/><path d="m15 15 5 5"/>', toggle:'<rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="15.5" cy="12" r="2"/>',
+  home:'<path d="m3 11 9-7 9 7m-16-1v10h14V10m-9 10v-5h4v5"/>', cup:'<path d="M5 8h12v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4ZM17 9h2a2 2 0 0 1 0 4h-2M4 21h14M9 5V3m4 2V3"/>',
+  code:'<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/>', check:'<path d="m5 12 4 4 10-10"/>', layers:'<path d="m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>',
+  settings:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="#fff"/><circle cx="16" cy="12" r="2" fill="#fff"/><circle cx="10" cy="18" r="2" fill="#fff"/>',
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  trash:'<path d="M4 7h16m-14 0 1 13h10l1-13M9 7V4h6v3m-5 3v7m4-7v7"/>'
+};
+export function el(tag, className='', text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+export function icon(name) {
+  const element = el('span');
+  element.dataset.icon = name;
+  fillIcon(element);
+  return element;
+}
+export function fillIcon(element) {
+  const path = paths[element.dataset.icon];
+  if (path) element.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
+}
+
+function control(label, target, navigate, className) {
+  const active = target && navigate;
+  const element = el(active ? 'button' : 'div', className);
+  if (active) {
+    element.type = 'button';
+    element.setAttribute('aria-label', label);
+    element.onclick = () => navigate(target);
+  }
+  return element;
+}
+
+export function renderPart(node, navigate, toggleState) {
+  const {kind, label, to} = node;
+  const toggle = kind === 'toggle' && toggleState;
+  const body = toggle ? el('button','node-body part-toggle') : control(label || parts[kind].name, kind === 'nav' || kind === 'tabs' ? '' : to, navigate, 'node-body part-'+kind);
+  if (kind === 'nav') {
+    const leading = control('前の画面', to, navigate, 'nav-cap phone-glass');
+    leading.append(icon('back'));
+    body.append(leading, el('span','nav-title',label), el('span','nav-cap'));
+  } else if (kind === 'tabs') {
+    body.classList.add('phone-glass');
+    const labels = label.split('/').map(s => s.trim()).slice(0,5);
+    labels.forEach((name, index) => {
+      const tab = control(name, node.tabs?.[index], navigate, 'tab');
+      if ((node.activeTab || 0) === index) tab.classList.add('active');
+      tab.append(icon(index === 0 ? 'home' : index === 1 ? 'cup' : 'list'), el('span','',name));
+      body.append(tab);
+    });
+  } else if (kind === 'list') {
+    const glyph = el('span','list-icon');
+    glyph.append(icon('cup'));
+    const copy = el('span','list-text line-clamp',label);
+    if (node.detail) copy.append(el('small','',node.detail));
+    body.append(glyph,copy,icon('chevron'));
+  } else if (kind === 'search') {
+    body.append(icon('search'),el('span','line-clamp',label));
+  } else if (kind === 'toggle') {
+    body.setAttribute('role','switch');
+    body.setAttribute('aria-checked', String(Boolean(toggle ? toggleState.value : node.checked)));
+    if (toggle) body.onclick = () => {
+      toggleState.value = !toggleState.value;
+      body.setAttribute('aria-checked', String(toggleState.value));
+      if (to) navigate(to);
+    };
+    body.append(el('span','line-clamp',label),el('span','switch'));
+  } else if (kind === 'photo') {
+    if (!navigate || !to) body.setAttribute('role','img');
+    body.setAttribute('aria-label',label || '画像');
+    if (node.image) body.style.backgroundImage = 'url('+JSON.stringify(node.image)+')';
+  } else if (kind !== 'divider') {
+    body.append(el('span','line-clamp',label));
+  }
+  return body;
+}
+
+export function placeNode(element,node) {
+  Object.assign(element.style,{left:node.x+'px',top:node.y+'px',width:node.w+'px',height:node.h+'px'});
+}
+export function renderDevice(screen,scale,options={}) {
+  const wrap = el('div','device-wrap');
+  wrap.style.cssText = 'width:'+screen.w*scale+'px;height:'+screen.h*scale+'px;--device-radius:'+Math.min(50*scale,screen.w*scale/5)+'px';
+  const device = el('div','device');
+  device.style.cssText = 'width:'+screen.w+'px;height:'+screen.h+'px;transform:scale('+scale+');--phone-bg:'+screen.bg;
+  const status = el('div','device-status');
+  status.setAttribute('aria-hidden','true');
+  status.innerHTML = '<span>9:41</span><span></span><svg viewBox="0 0 48 15" fill="currentColor"><path d="M1 11h2v3H1zm3-2h2v5H4zm3-3h2v8H7zm3-2h2v10h-2zM17 6a8 8 0 0 1 11 0l-1.5 2a6 6 0 0 0-8 0zm3 3a4 4 0 0 1 5 0l-2.5 3z"/><rect x="31" y="4" width="14" height="9" rx="2" fill="none" stroke="currentColor"/><rect x="32.5" y="5.5" width="11" height="6" rx="1"/><path d="M46 7h1v3h-1z"/></svg>';
+  device.append(status);
+  for (const node of screen.nodes) {
+    const item = el('div','node'+(options.edit ? ' editor-node' : ''));
+    item.dataset.node = node.id;
+    if (options.selected === node.id) item.classList.add('selected');
+    placeNode(item,node);
+    item.style.setProperty('--node-tint',node.tint || '#69432e');
+    item.append(renderPart(node,options.navigate,options.states?.(node)));
+    device.append(item);
+  }
+  device.append(el('div','home-indicator'));
+  wrap.append(device);
+  return wrap;
+}
