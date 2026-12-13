@@ -1,3 +1,5 @@
+import {extraParts,renderExtraPart} from './extra-parts.js';
+
 export const parts = {
   nav: {name:'ナビゲーション', group:'操作', icon:'layout', w:354, h:46, label:'メニュー'},
   tabs: {name:'タブバー', group:'操作', icon:'tabs', w:330, h:59, label:'ホーム / メニュー'},
@@ -9,9 +11,20 @@ export const parts = {
   photo: {name:'画像', group:'コンテンツ', icon:'image', w:354, h:200, label:'コーヒーのイラスト'},
   list: {name:'リスト項目', group:'コンテンツ', icon:'list', w:354, h:62, label:'リスト項目'},
   divider: {name:'区切り線', group:'コンテンツ', icon:'minus', w:354, h:4, label:''},
+  ...extraParts,
 };
 
 const paths = {
+  lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  calendar:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M8 3v4m8-4v4"/>',
+  person:'<circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',
+  star:'<path d="m12 3 2.6 5.7 6.3.8-4.6 4.3 1.2 6.2-5.5-3.1L6.5 20l1.2-6.2L3 9.5l6.4-.8z"/>',
+  bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9zm-8 12a2 2 0 0 0 4 0"/>',
+  label:'<path d="m3 4 8 0 10 10-7 7L3 10V4Z"/><circle cx="7.5" cy="7.5" r="1"/>',
+  tray:'<path d="m3 14 3-8h12l3 8v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5h5l2 2h4l2-2h5"/>',
+  progress:'<rect x="3" y="9" width="18" height="6" rx="3"/><path d="M6 12h7"/>',
+  more:'<path d="M5 12h.01m7 0h.01m7 0h.01" stroke-width="2.9"/>',
+
   iris:'<path d="M12 3C10 8 8 10 3 12c5 2 7 4 9 9 2-5 4-7 9-9-5-2-7-4-9-9Z"/><circle cx="12" cy="12" r="3"/>',
   chevronDown:'<path d="m6 9 6 6 6-6"/>', chevron:'<path d="m9 6 6 6-6 6"/>', back:'<path d="m15 6-6 6 6 6"/>',
   undo:'<path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12" transform="translate(0 -2)"/>', redo:'<path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12" transform="translate(24 -2) scale(-1 1)"/>',
@@ -57,9 +70,10 @@ function control(label, target, navigate, className) {
   return element;
 }
 
-export function renderPart(node, navigate, toggleState) {
+export function renderPart(node, navigate, state) {
   const {kind, label, to} = node;
-  const toggle = kind === 'toggle' && toggleState;
+  if (Object.hasOwn(extraParts,kind)) return renderExtraPart(node,navigate,state,{el,icon,control});
+  const toggle = kind === 'toggle' && state;
   const body = toggle ? el('button','node-body part-toggle') : control(label || parts[kind].name, kind === 'nav' || kind === 'tabs' ? '' : to, navigate, 'node-body part-'+kind);
   if (kind === 'nav') {
     const leading = control('前の画面', to, navigate, 'nav-cap phone-glass');
@@ -84,10 +98,10 @@ export function renderPart(node, navigate, toggleState) {
     body.append(icon('search'),el('span','line-clamp',label));
   } else if (kind === 'toggle') {
     body.setAttribute('role','switch');
-    body.setAttribute('aria-checked', String(Boolean(toggle ? toggleState.value : node.checked)));
+    body.setAttribute('aria-checked', String(Boolean(toggle ? state.checked : node.checked)));
     if (toggle) body.onclick = () => {
-      toggleState.value = !toggleState.value;
-      body.setAttribute('aria-checked', String(toggleState.value));
+      state.checked = !state.checked;
+      body.setAttribute('aria-checked', String(state.checked));
       if (to) navigate(to);
     };
     body.append(el('span','line-clamp',label),el('span','switch'));

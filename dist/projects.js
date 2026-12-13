@@ -1,4 +1,4 @@
-import {parts} from './parts.js';
+import {parts} from './parts.js?v=2';
 
 const key = 'iris-canvas.projects.v1';
 export const uid = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -21,7 +21,12 @@ export function newProject(name='新しいプロジェクト') {
 }
 export function newNode(kind,x=18,y=120) {
   const spec = parts[kind];
-  return {id:uid(),kind,label:spec.label,x,y,w:spec.w,h:spec.h};
+  const node={id:uid(),kind,label:spec.label,x,y,w:spec.w,h:spec.h};
+  if(spec.detail!==undefined)node.detail=spec.detail;
+  if(spec.value)node.value=spec.value.initial;
+  if(spec.checked!==undefined)node.checked=spec.checked;
+  if(spec.tint)node.tint='#0088FF';
+  return node;
 }
 export function fitNode(node,screen) {
   node.w = clamp(node.w,12,screen.w);
@@ -74,6 +79,7 @@ function normalizeProject(value) {
       if (!raw || !Object.hasOwn(parts,raw.kind)) return [];
       const node = newNode(raw.kind);
       Object.assign(node,{label:string(raw.label,node.label),detail:string(raw.detail),image:imageURL(raw.image),tint:color(raw.tint,'#69432e'),x:number(raw.x,node.x),y:number(raw.y,node.y),w:number(raw.w,node.w),h:number(raw.h,node.h),checked:raw.checked===true,to:screenIds.get(raw.to)||'',activeTab:clamp(number(raw.activeTab,0),0,4)});
+      if (parts[node.kind].value) node.value=clamp(number(raw.value,node.value),0,parts[node.kind].value.max);
       if (Array.isArray(raw.tabs)) node.tabs = raw.tabs.slice(0,5).map(to => screenIds.get(to)||'');
       return [fitNode(node,screen)];
     });
@@ -82,7 +88,7 @@ function normalizeProject(value) {
 }
 
 const m3Kinds = {
-  topAppBar:'nav', bottomNav:'tabs', tabs:'tabs', toolbar:'tabs', button:'button', iconButton:'button', fab:'button', extendedFab:'button', splitButton:'button', chip:'button', searchBar:'search', textField:'search', listItem:'list', switch:'toggle', text:'caption', image:'photo', divider:'divider'
+  topAppBar:'nav', bottomNav:'tabs', tabs:'tabs', toolbar:'bottomBar', segmentedButton:'segmented', slider:'slider', checkbox:'checkbox', progressIndicator:'progress', card:'card', button:'button', iconButton:'actionButton', fab:'button', extendedFab:'button', splitButton:'button', chip:'labelChip', searchBar:'search', textField:'textField', listItem:'list', switch:'toggle', text:'caption', image:'photo', divider:'divider'
 };
 function convertM3(value) {
   if (!Array.isArray(value.frames) || !value.frames.length || !Array.isArray(value.groups)) throw new Error('対応するプロジェクトJSONを選択してください');
@@ -101,7 +107,7 @@ function convertM3(value) {
       const w = item.kind==='topAppBar' ? frame.w-36 : number(item.size,spec.w);
       const h = item.kind==='image' ? number(item.size,spec.h) : number(item.size2,spec.h);
       const tabLabels = Array.isArray(item.tabs) ? item.tabs.slice(0,5).map(t => string(t?.label)) : [];
-      const label = kind==='tabs' && tabLabels.length ? tabLabels.join(' / ') : string(item.label,spec.label);
+      const label = (kind==='tabs'||parts[kind].segments) && tabLabels.length ? tabLabels.join(' / ') : string(item.label,spec.label);
       const to = item.action?.to || (kind==='nav' ? item.actions?.icon?.to : '');
       frame.nodes.push({kind,label,w:item.kind==='text'?spec.w:w,h,x:x-frame.x,y:Math.max(44,y-frame.y),detail:string(item.supporting),image:kind==='photo'?imageURL(item.src):'',checked:item.checked,to,activeTab:item.selected,tabs:tabLabels.map((_,i) => item.actions?.['tab:'+i]?.to || '')});
       if (group.axis==='y') y+=h+4;
@@ -136,8 +142,8 @@ export function projectPrompt(project) {
     ...project.screens.flatMap(screen=>[
       '', '## '+screen.name+'（'+screen.w+' × '+screen.h+'、背景 '+screen.bg+'）',
       ...screen.nodes.map(node=>{
-        const links = node.kind==='tabs' ? (node.tabs||[]).map((id,i)=>names.has(id)?'タブ'+(i+1)+' → '+names.get(id):'').filter(Boolean) : names.has(node.to)?['遷移先 '+names.get(node.to)]:[];
-        const properties = [node.detail,node.image,node.tint?'色 '+node.tint:'',node.kind==='toggle'?'初期状態 '+(node.checked?'オン':'オフ'):'',node.kind==='tabs'?'選択タブ '+((node.activeTab||0)+1):'',...links].filter(Boolean);
+        const links = (node.kind==='tabs'||parts[node.kind].segments) ? (node.tabs||[]).map((id,i)=>names.has(id)?'タブ'+(i+1)+' → '+names.get(id):'').filter(Boolean) : names.has(node.to)?['遷移先 '+names.get(node.to)]:[];
+        const properties = [node.detail,node.image,node.tint?'色 '+node.tint:'',['toggle','checkbox'].includes(node.kind)?'初期状態 '+(node.checked?'オン':'オフ'):'',parts[node.kind].value?'初期値 '+(node.value??parts[node.kind].value.initial):'',(node.kind==='tabs'||parts[node.kind].segments)?'選択タブ '+((node.activeTab||0)+1):'',...links].filter(Boolean);
         return '- '+parts[node.kind].name+(node.label?'「'+node.label+'」':'')+' — x='+node.x+', y='+node.y+', 幅='+node.w+', 高さ='+node.h+(properties.length?'、'+properties.join('、'):'');
       })
     ])
