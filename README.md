@@ -1,6 +1,7 @@
 # iOS Canvas
 
-画面を作って部品を配置し、リンクをつないで試せる iOS 風の UI エディタです。[GitHub Pages で開く](https://chilu-da.github.io/ios-canvas/)。
+iOS 風の UI エディタです。
+Link: https://chilu-da.github.io/ios-canvas/
 
 画面と部品の配色は iOS パレット（ライト・ダーク・コントラストを上げる）または任意の HEX 値で選べます。キャンバスは⌘／Ctrl＋ホイールで拡大縮小、スペース＋ドラッグまたは中ボタンドラッグで移動できます。右クリックまたは「⋯」で操作メニューを開きます。
 
