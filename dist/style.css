@@ -313,7 +313,5 @@ input[type=date].extra-field{max-width:100%}
 }
 
 /* Fixed dark editor chrome; authored device palettes remain unchanged. */
-@layer editor {
 :root{color-scheme:dark;color:#fff;background:#1F2021;--muted:#A3A4A4;--line:#454647;--accent:#66A2DE;--accent-soft:#303e4a;--canvas:#202223}
 .top,.sidebar,footer,.mobile-tools{background:#1F2021;color:#fff}.workspace{background:var(--canvas)}.board{background-image:radial-gradient(#7778 1px,transparent 1px)}.workspace-head,.artboard-label,.icon-button,.subtle,.inspector-section label,.color-field legend{color:#d4d5d5}.button-group,.subtle,.screen-glyph,.inspector-section input:not([type=color]),.inspector-section select,.inspector-section input[type=color],.palette-search,.color-mode,.canvas-options{background:#2C2D2E;color:#fff;border-color:var(--line)}.screen-row:hover,.part:hover,.project-button:hover,.icon-button:hover:not(:disabled),.popover button:hover{background:#3B3C3D}.popover,.glass,.canvas-menu,dialog{background:#2C2D2E;color:#fff;border-color:var(--line);box-shadow:none}.prompt-dialog textarea,.color-mode button[aria-pressed=true]{background:#3B3C3D;color:#fff}.canvas-menu button:is(:hover,:focus-visible):not(:disabled){background:#3B3C3D}.primary{background:#66A2DE;color:#1F2021}.danger{color:#DE6666}.part [data-icon],.screen-glyph,.inspector-title [data-icon],.artboard.current .artboard-label,.screen-row[aria-pressed=true]{color:#66A2DE}.artboard-label small{color:#a3a4a4}.workspace-head .canvas-options{background:#2C2D2E}.device{color-scheme:light}
-}
