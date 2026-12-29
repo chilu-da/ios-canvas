@@ -1,8 +1,8 @@
-import {parts,el,icon,fillIcon,placeNode,renderDevice} from './parts.js?v=2';
+import {parts,el,icon,fillIcon,placeNode,renderDevice} from './parts.js?v=3';
 import {iosColors, monoColors, paletteValue, normalizeHex} from './palette.js';
 import {splitOptions} from './extra-parts.js';
 import {clampZoom,zoomFromWheel,locateAnchor,anchorCorrection,keepPanBounded} from './viewport.js';
-import {uid,clamp,newScreen,newProject,newNode,fitNode,loadWorkspace,saveWorkspace,readProject,projectPrompt} from './projects.js?v=2';
+import {uid,clamp,newScreen,newProject,newNode,fitNode,sample,loadWorkspace,saveWorkspace,readProject,projectPrompt} from './projects.js?v=3';
 
 const $ = id => document.getElementById(id);
 const workspace = loadWorkspace();
@@ -18,7 +18,7 @@ let contextReturn = null;
 let paletteTone = 'light';
 let paletteContrast = false;
 let motion;
-let toastTimeout;
+
 let panel = 'canvas';
 let glassSnapshot;
 let previewLenses = [];
@@ -48,16 +48,14 @@ const buttons = (text,glyph,action,className='subtle') => {
   btn.onclick = action;
   return btn;
 };
-function toast(message) {
-  clearTimeout(toastTimeout);
-  $('toast').textContent = message;
-  $('toast').hidden = false;
-  toastTimeout = setTimeout(()=>$('toast').hidden=true,4000);
+function showImportNote(message) {
+  $('edit-menu').open=true;$('import-note').textContent=message;$('import-note').hidden=false;
 }
 function persist() {
   workspace.current = project.id;
   const success = saveWorkspace(workspace);
-  $('status').lastElementChild.textContent = success ? 'このブラウザに保存' : '自動保存できません';
+  $('status').hidden=success;
+  $('status').textContent=success?'':'自動保存できません。編集メニューからプロジェクトを書き出せます。';
 }
 function checkpoint() {
   past.push(structuredClone(project));
@@ -82,6 +80,7 @@ function travel(from,to) {
   render();
 }
 function openProject(target) {
+  $('edit-menu').open=false;
   project = target;
   screenId = target.screens[0].id;
   nodeId = null;
@@ -114,14 +113,15 @@ function createProject() {
   $('project-name-field')?.select();
 }
 function importProject() {
-  closeMenus();
+  $('import-note').hidden=true;closeMenus();
   $('import-file').click();
 }
 function renderProjects() {
   const menu = $('projects-menu');
   const controls = workspace.projects.map(p=>buttons(p.name,p===project?'check':'layers',()=>openProject(p),''));
   controls.push(el('hr'),buttons('新規プロジェクト','plus',createProject,''),
-    buttons('JSONを開く','upload',importProject,''));
+    buttons('JSONを開く','upload',importProject,''),
+    buttons('サンプルを追加','cup',()=>{const p=sample();workspace.projects.push(p);openProject(p);},''));
   menu.replaceChildren(...controls);
   $('project-title').textContent = project.name;
   updateGlassState();
@@ -158,7 +158,7 @@ function renderPalette() {
   }
 }
 function addNode(kind,screen=activeScreen(),x,y) {
-  if (screen.nodes.length>=500) {toast('この画面の部品数が上限に達しました');return;}
+  if (screen.nodes.length>=500) return;
   commit(()=>{
     const node = fitNode(newNode(kind,x,y),screen);
     if (x===undefined && y===undefined) {
@@ -427,6 +427,8 @@ function render(refresh=true) {
   renderScreens();
   renderBoard();
   if (refresh) renderInspector();
+  $('add-screen').disabled=project.screens.length>=60;
+  for(const btn of $('palette').querySelectorAll('[data-part-search]')) btn.disabled=activeScreen().nodes.length>=500;
   $('undo').disabled = !past.length;
   $('redo').disabled = !future.length;
   $('details').textContent = project.screens.length+'画面 · '+activeScreen().name;
@@ -436,17 +438,19 @@ let previewStart;
 let previewIds = [];
 const previewToggles = new Map();
 function renderPreview() {
-  const dialog = $('preview-dialog');
-  if (!dialog.open) return;
+  if ($('preview-screen').hidden) return;
   const screen = project.screens.find(s=>s.id===previewIds.at(-1));
-  const scale = Math.min(1,(innerHeight-158)/screen.h,(innerWidth-65)/screen.w,470/screen.w);
+  const stage=$('preview-phone');
+  if(!screen || !stage.clientWidth || !stage.clientHeight) return;
+  const scale=Math.min(stage.clientWidth/screen.w,stage.clientHeight/screen.h);
+  stage.style.background=screen.bg;
   $('preview-name').textContent = screen.name;
   $('preview-back').disabled = previewIds.length<2;
   const phone = renderDevice(screen,scale,{
     navigate:id=>{
       if (id===screen.id || !project.screens.some(s=>s.id===id)) return;
-      previewIds.push(id);
-      renderPreview();
+      if(previewIds.at(-2)===id)previewIds.pop();else previewIds.push(id);
+      renderPreview();$('preview-phone').focus({preventScroll:true});
     },
     states:node=>{
       if (!previewToggles.has(node.id)) previewToggles.set(node.id,{checked:node.checked,number:node.value,selection:node.activeTab,text:''});
@@ -521,7 +525,7 @@ function chooseAt(event) {
   renderScreens();renderInspector();
 }
 function copyNode() {
-  if(activeNode()) {copiedNode=structuredClone(activeNode());toast('部品をコピーしました');}
+  if(activeNode()) {copiedNode=structuredClone(activeNode());}
 }
 function pasteNode() {
   const screen=activeScreen();
@@ -586,6 +590,7 @@ function openContext(x,y,trigger=board) {
   menu.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
 }
 function setPanel(name) {
+  $('edit-menu').open=false;
   panel = name || 'canvas';
   for (const btn of document.querySelectorAll('[data-panel]')) {
     const open = btn.dataset.panel===name;
@@ -609,10 +614,11 @@ $('export-button').setAttribute('aria-label','書き出す');
 $('play').setAttribute('aria-label','プレビュー');
 document.addEventListener('click',event=>{
   if (!event.target.closest('.project-control,.top-actions')) closeMenus();
+  if (!event.target.closest('#edit-menu')) $('edit-menu').open=false;
   if (!event.target.closest('#canvas-menu,#canvas-options')) closeContext(false);
 });
 $('add-screen').onclick = ()=>{
-  if (project.screens.length>=60) {toast('画面数が上限に達しました');return;}
+  if (project.screens.length>=60) return;
   const screen = newScreen('画面 '+(project.screens.length+1));
   commit(()=>{project.screens.push(screen);screenId=screen.id;nodeId=null;});
   selectScreen(screen.id,true);
@@ -677,30 +683,44 @@ $('import-file').onchange = async event=>{
     const {project:imported,skipped,m3} = readProject(await file.text());
     workspace.projects.push(imported);
     openProject(imported);
-    toast(m3 ? 'M3E Canvasから変換しました。'+(skipped?' 未対応の部品 '+skipped+'件を省略しました。':'') : 'プロジェクトを読み込みました');
+    if (m3 && skipped) showImportNote('読み込み時に、未対応の部品 '+skipped+'件を省略しました。');
   } catch (error) {
-    toast(error instanceof SyntaxError ? '有効なJSONファイルを選択してください' : error.message);
+    showImportNote(error instanceof SyntaxError ? '有効なJSONファイルを選択してください' : error.message);
   }
 };
-$('play').onclick = ()=>{
-  closeMenus();
+function startPreview(recordHistory=true) {
+  closeMenus();closeContext(false);$('edit-menu').open=false;
+  if (!$('preview-screen').hidden) return;
   previewStart = activeScreen().id;
   previewIds = [previewStart];
   previewToggles.clear();
-  $('preview-dialog').showModal();
+  $('app').inert=true;$('app').setAttribute('aria-hidden','true');
+  $('preview-screen').hidden=false;
+  if(recordHistory) history.pushState({...history.state,irisCanvasPreview:true},'');
+  $('close-preview').focus({preventScroll:true});
   renderPreview();
-};
+}
+$('play').onclick=()=>startPreview();
 $('preview-reset').onclick = ()=>{
   previewIds=[previewStart];
   previewToggles.clear();
   renderPreview();
 };
 $('preview-back').onclick = ()=>{if (previewIds.length>1) previewIds.pop();renderPreview();};
-$('close-preview').onclick = ()=>$('preview-dialog').close();
-$('preview-dialog').addEventListener('close',()=>{
-  previewLenses = [];
-  updateGlassState();
-});
+function finishPreview() {
+  if ($('preview-screen').hidden) return;
+  $('preview-screen').hidden=true;
+  $('app').inert=false;$('app').removeAttribute('aria-hidden');
+  previewLenses=[];$('preview-phone').replaceChildren();updateGlassState();
+  $('play').focus({preventScroll:true});
+}
+function leavePreview() {
+  if (history.state?.irisCanvasPreview) history.back();
+  else finishPreview();
+}
+if(history.state?.irisCanvasPreview){const state={...history.state};delete state.irisCanvasPreview;history.replaceState(state,'');}
+$('close-preview').onclick=leavePreview;
+window.addEventListener('popstate',event=>{if(event.state?.irisCanvasPreview)startPreview(false);else finishPreview();});
 $('prompt').onclick = ()=>{
   closeMenus();
   $('prompt-text').value = projectPrompt(project);
@@ -719,9 +739,16 @@ $('copy-prompt').onclick = async ()=>{
     else $('copy-prompt').textContent = '選択した文章をコピー';
   }
 };
+for(const close of document.querySelectorAll('.panel-close')) close.onclick=()=>{
+  const from=panel;setPanel('');document.querySelector('[data-panel='+from+']')?.focus({preventScroll:true});
+};
+$('edit-menu').addEventListener('toggle',()=>{if(!$('edit-menu').open)closeMenus();});
 for (const btn of document.querySelectorAll('[data-panel]')) btn.onclick = ()=>setPanel(btn.getAttribute('aria-expanded')==='true'?'':btn.dataset.panel);
 document.addEventListener('keydown',event=>{
+  if (!$('preview-screen').hidden) {if(event.key==='Escape'){event.preventDefault();leavePreview();}return;}
   if (event.key==='Escape') {
+    if($('edit-menu').open){closeMenus();$('edit-menu').open=false;$('edit-menu').querySelector('summary').focus();return;}
+    if(panel!=='canvas'){const from=panel;setPanel('');document.querySelector('[data-panel='+from+']')?.focus();return;}
     if(!$('canvas-menu').hidden){closeContext(true);return;}
     closeMenus();setPanel('');return;
   }
@@ -764,7 +791,7 @@ renderPalette();
 persist();
 render();
 new ResizeObserver(()=>{if (!motion) renderBoard();}).observe(board);
-window.addEventListener('resize',renderPreview);
+new ResizeObserver(renderPreview).observe($('preview-phone'));
 
 
 // A failed optional renderer must not stop editing or hide the native toolbar.

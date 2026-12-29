@@ -15,6 +15,7 @@ export const parts = {
 };
 
 const paths = {
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
   lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   calendar:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M8 3v4m8-4v4"/>',
   person:'<circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',
@@ -75,7 +76,22 @@ export function renderPart(node, navigate, state) {
   if (Object.hasOwn(extraParts,kind)) return renderExtraPart(node,navigate,state,{el,icon,control});
   const toggle = kind === 'toggle' && state;
   const body = toggle ? el('button','node-body part-toggle') : control(label || parts[kind].name, kind === 'nav' || kind === 'tabs' ? '' : to, navigate, 'node-body part-'+kind);
-  if (kind === 'nav') {
+  if (node.appearance) body.dataset.appearance = node.appearance;
+  if (kind === 'nav' && node.appearance === 'backlink') {
+    const back=control(label, to, navigate, 'back-link');
+    back.append(icon('back'),el('span','',label));
+    body.append(back);
+  } else if (kind === 'list' && ['first','middle','last','single'].includes(node.appearance)) {
+    body.append(el('span','list-text line-clamp',label));
+    if (node.detail) body.append(el('small','price',node.detail));
+    if (to) body.append(icon('chevron'));
+  } else if (kind === 'search' && node.appearance === 'searchfield' && state) {
+    const field = el('input');
+    field.type='search';field.placeholder=label;field.setAttribute('aria-label',label);
+    field.value=state.text||'';
+    field.oninput=()=>{state.text=field.value;filterPreview(body.closest('.device'),field.value);};
+    body.append(icon('search'),field);
+  } else if (kind === 'nav') {
     const leading = control('前の画面', to, navigate, 'nav-cap phone-glass');
     leading.append(icon('back'));
     body.append(leading, el('span','nav-title',label), el('span','nav-cap'));
@@ -115,6 +131,22 @@ export function renderPart(node, navigate, state) {
   return body;
 }
 
+function filterPreview(device,query) {
+  if (!device) return;
+  const text=query.trim().toLocaleLowerCase('ja');
+  const amounts = [...device.querySelectorAll('.node:has(.part-list[data-appearance])')];
+  let index=0;
+  for (const row of amounts) {
+    row.hidden=!!text&&!row.textContent.toLocaleLowerCase('ja').includes(text);
+    row.dataset.originalY??=row.style.top;
+    row.style.top=text?(215+index*54)+'px':row.dataset.originalY;
+    if(!row.hidden)index++;
+  }
+  for(const caption of device.querySelectorAll('.node:has([data-appearance="section"])')) caption.hidden=!!text;
+  const empty=device.querySelector('.search-empty');
+  if(empty) empty.hidden=!text||amounts.some(row=>!row.hidden);
+}
+
 export function placeNode(element,node) {
   Object.assign(element.style,{left:node.x+'px',top:node.y+'px',width:node.w+'px',height:node.h+'px'});
 }
@@ -135,6 +167,11 @@ export function renderDevice(screen,scale,options={}) {
     item.style.setProperty('--node-tint',node.tint || '#69432e');
     item.append(renderPart(node,options.navigate,options.states?.(node)));
     device.append(item);
+  }
+  const search = device.querySelector('.part-search[data-appearance="searchfield"] input');
+  if(search){
+    const empty=el('p','search-empty','該当するドリンクはありません');empty.hidden=true;
+    device.append(empty);filterPreview(device,search.value);
   }
   device.append(el('div','home-indicator'));
   wrap.append(device);

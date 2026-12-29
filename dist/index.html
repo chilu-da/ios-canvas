@@ -11,43 +11,46 @@
 <link rel="icon" type="image/png" sizes="64x64" href="./favicon-714e2ef982-64.png">
 <link rel="icon" type="image/png" sizes="128x128" href="./favicon-714e2ef982-128.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=714e2ef982"><title>iOS Canvas</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <link rel="stylesheet" href="glass-ui.css">
-<script type="module" src="editor.js?v=2"></script>
+<script type="module" src="editor.js?v=3"></script>
 </head>
 <body>
 <div id="app">
-<header class="top">
-  <div class="brand"><img class="mark" src="./favicon.svg?v=2" alt="" width="31" height="31"><span>iOS Canvas</span></div>
-  <div class="project-control"><div id="iris-glass-project"></div><button id="projects-button" class="project-button" aria-expanded="false"><span id="project-title"></span><span data-icon="chevronDown"></span></button><div id="projects-menu" class="popover" hidden></div></div>
-  <div class="top-actions">
-    <div class="button-group history"><button id="undo" class="icon-button" aria-label="元に戻す" title="元に戻す" data-icon="undo"></button><button id="redo" class="icon-button" aria-label="やり直す" title="やり直す" data-icon="redo"></button></div>
-    <button id="export-button" class="subtle" aria-expanded="false"><span data-icon="upload"></span><span class="action-label">書き出す</span></button>
-    <div id="export-menu" class="popover" hidden><button id="download"><span data-icon="download"></span>プロジェクトを書き出す</button><button id="prompt"><span data-icon="code"></span>実装プロンプト</button></div>
-    <button id="play" class="primary"><span data-icon="play"></span><span class="action-label">プレビュー</span></button>
-    <div id="iris-glass-actions"></div>
-  </div>
-</header>
-<nav class="mobile-tools" aria-label="編集パネル"><div id="iris-glass-panels"></div><button data-panel="left"><span data-icon="layers"></span>画面・部品</button><button data-panel="right"><span data-icon="settings"></span>プロパティ</button></nav>
 <main class="editor">
   <aside class="sidebar left" aria-label="画面と部品">
+    <button class="panel-close" aria-label="画面・部品を閉じる"><span data-icon="close"></span>閉じる</button>
     <section class="screen-section"><div class="section-head"><h2>画面</h2><button id="add-screen" class="icon-button" title="画面を追加" aria-label="画面を追加" data-icon="plus"></button></div><div id="screens"></div></section>
     <section class="palette-section"><h2>部品</h2><input id="palette-search" class="palette-search" type="search" aria-label="部品を検索" placeholder="部品を検索" autocomplete="off"><div id="palette"></div><p id="palette-empty" class="palette-empty" hidden>該当する部品がありません。</p></section>
   </aside>
   <section class="workspace" aria-label="キャンバス">
-    <div class="workspace-head"><span data-icon="layout"></span><h1>キャンバス</h1><button id="canvas-options" class="icon-button canvas-options" type="button" data-icon="more" aria-label="キャンバスメニュー" aria-haspopup="menu" aria-expanded="false" title="キャンバスメニュー"></button></div>
+    <div class="canvas-tools">
+      <details id="edit-menu" class="edit-menu"><summary aria-label="編集メニュー"><span data-icon="menu"></span><span>編集</span></summary>
+        <div class="edit-sheet">
+          <div class="project-control"><div id="iris-glass-project" hidden></div><button id="projects-button" class="project-button" aria-expanded="false"><span id="project-title"></span><span data-icon="chevronDown"></span></button><div id="projects-menu" class="popover" hidden></div></div>
+          <div class="history"><button id="undo"><span data-icon="undo"></span>元に戻す</button><button id="redo"><span data-icon="redo"></span>やり直す</button></div>
+          <div class="top-actions"><button id="export-button" aria-expanded="false"><span data-icon="upload"></span>書き出す</button><div id="export-menu" class="popover" hidden><button id="download"><span data-icon="download"></span>プロジェクトを書き出す</button><button id="prompt"><span data-icon="code"></span>実装プロンプト</button></div><div id="iris-glass-actions" hidden></div></div>
+          <p id="import-note" role="status" hidden></p><p id="details"></p>
+        </div>
+      </details>
+      <div class="mobile-tools" aria-label="編集パネル"><div id="iris-glass-panels" hidden></div><button data-panel="left" aria-label="画面・部品"><span data-icon="layers"></span><span>部品</span></button><button data-panel="right" aria-label="プロパティ"><span data-icon="settings"></span><span>属性</span></button></div>
+      <button id="play" class="preview-entry"><span data-icon="play"></span><span>プレビュー</span></button>
+    </div>
+    <h1 class="sr-only">キャンバス</h1>
     <div id="board" class="board" tabindex="0" aria-label="画面を編集"></div>
-    <div class="zoom glass"><div id="iris-glass-zoom" data-glass-host aria-hidden="true"></div><button id="zoom-out" class="icon-button" data-icon="minus" title="縮小" aria-label="縮小"></button><button id="zoom-value" title="表示をリセット" aria-label="表示をリセット"></button><button id="zoom-in" class="icon-button" data-icon="plus" title="拡大" aria-label="拡大"></button></div>
+    <div class="zoom glass"><button id="canvas-options" class="icon-button canvas-options" type="button" data-icon="more" aria-label="キャンバスメニュー" aria-haspopup="menu" aria-expanded="false" title="キャンバスメニュー"></button><div id="iris-glass-zoom" data-glass-host aria-hidden="true"></div><button id="zoom-out" class="icon-button" data-icon="minus" title="縮小" aria-label="縮小"></button><button id="zoom-value" title="表示をリセット" aria-label="表示をリセット"></button><button id="zoom-in" class="icon-button" data-icon="plus" title="拡大" aria-label="拡大"></button></div>
   </section>
-  <aside class="sidebar right" aria-label="プロパティ"><div id="inspector"></div></aside>
+  <aside class="sidebar right" aria-label="プロパティ"><button class="panel-close" aria-label="プロパティを閉じる"><span data-icon="close"></span>閉じる</button><div id="inspector"></div></aside>
 </main>
-<footer><span id="status"><i></i><span>このブラウザに保存</span></span><span id="details"></span></footer>
+<p id="status" role="status" hidden></p>
 </div>
 <input type="file" id="import-file" accept=".json,application/json" hidden>
-<dialog id="preview-dialog" class="preview-dialog"><header><div><h2>プレビュー</h2><p id="preview-name"></p></div><button id="close-preview" class="icon-button" data-icon="close" aria-label="閉じる"></button></header><div id="preview-phone"></div><div class="preview-actions"><button id="preview-back" class="subtle"><span data-icon="back"></span>戻る</button><button id="preview-reset" class="subtle"><span data-icon="undo"></span>最初から</button></div></dialog>
+<main id="preview-screen" class="preview-screen" aria-label="プレビュー" hidden>
+  <nav class="preview-toolbar" aria-label="プレビュー操作"><button id="close-preview"><span data-icon="back"></span>編集に戻る</button><span id="preview-name"></span><div><button id="preview-back" title="前の画面に戻る" aria-label="前の画面に戻る"><span data-icon="back"></span></button><button id="preview-reset" title="最初から" aria-label="最初から"><span data-icon="undo"></span></button></div></nav>
+  <div id="preview-phone" tabindex="-1" aria-label="プレビュー画面"></div>
+</main>
 <dialog id="prompt-dialog" class="prompt-dialog"><header><h2>実装プロンプト</h2><button id="close-prompt" class="icon-button" data-icon="close" aria-label="閉じる"></button></header><textarea id="prompt-text" aria-label="実装プロンプト" readonly></textarea><button id="copy-prompt" class="primary">コピー</button></dialog>
 <div id="canvas-menu" class="canvas-menu" role="menu" aria-label="キャンバスメニュー" hidden></div>
-<div id="toast" role="status" hidden></div>
 <div id="iris-glass-root"></div>
 </body>
 </html>

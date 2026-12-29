@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { loadWorkspace, newNode, newProject, projectPrompt, readProject, saveWorkspace } from '../dist/projects.js';
+import { loadWorkspace, sample, newNode, newProject, projectPrompt, readProject, saveWorkspace } from '../dist/projects.js';
 
 describe('Iris Canvas project persistence', () => {
   test('continues to use the previously deployed storage key and format', () => {
@@ -28,8 +28,10 @@ describe('Iris Canvas project persistence', () => {
     assert.notEqual(home.id, sample.screens[0].id);
     assert.equal(home.nodes.find(node=>node.label==='メニューを見る').to, menu.id);
     assert.equal(menu.nodes.find(node=>node.kind==='nav').to, home.id);
-    assert.deepEqual(menu.nodes.find(node=>node.kind==='tabs').tabs, [home.id,menu.id]);
+    assert.ok(menu.nodes.filter(node=>node.kind==='list').every(node=>node.appearance && node.detail.startsWith('¥')));
+    assert.equal(menu.nodes.find(node=>node.kind==='search').appearance,'searchfield');
     assert.match(projectPrompt(project), /メニューを見る.*遷移先 メニュー/);
+    assert.match(projectPrompt(project), /カフェラテ.*iOSグループリストの先頭行/);
   });
   test('supported M3E parts convert and unknown parts are counted', () => {
     const {project,skipped,m3} = readProject(JSON.stringify({
@@ -46,7 +48,7 @@ test('the static build serves locally bundled scripts from a GitHub Pages repo s
   const root = new URL('../dist/', import.meta.url);
   const index = await readFile(new URL('index.html',root),'utf8');
   const paths = [...index.matchAll(/(?:src|href)="([^"]+)"/g)].map(match=>match[1]);
-  assert.deepEqual(paths, ['./favicon.svg?v=2','./favicon.ico?v=714e2ef982','./favicon-714e2ef982-16.png','./favicon-714e2ef982-32.png','./favicon-714e2ef982-64.png','./favicon-714e2ef982-128.png','./apple-touch-icon.png?v=714e2ef982','style.css?v=4','glass-ui.css','editor.js?v=2','./favicon.svg?v=2']);
+  assert.deepEqual(paths, ['./favicon.svg?v=2','./favicon.ico?v=714e2ef982','./favicon-714e2ef982-16.png','./favicon-714e2ef982-32.png','./favicon-714e2ef982-64.png','./favicon-714e2ef982-128.png','./apple-touch-icon.png?v=714e2ef982','style.css?v=5','glass-ui.css','editor.js?v=3']);
   for (const path of paths) assert.ok((await readFile(new URL(path,root))).byteLength);
   const editor = await readFile(new URL('editor.js',root),'utf8');
   assert.ok(editor.includes("import('./glass-ui.js')"));
@@ -54,4 +56,29 @@ test('the static build serves locally bundled scripts from a GitHub Pages repo s
   assert.ok(bundle.includes('data-glass-ready'));
   assert.ok(bundle.includes('編集パネル'));
   assert.doesNotMatch(bundle, /(?:^|;|\n)\s*import\s+(?:[^"'(]+ +from +)?["']https?:/);
+});
+
+
+test('adding a current sample preserves saved projects and uses independent screen links', () => {
+  const first=sample();
+  first.name='自分の保存内容';
+  first.screens[0].bg='#13579b';
+  const persisted={current:first.id,projects:[first]};
+  globalThis.localStorage={getItem:()=>JSON.stringify(persisted)};
+  try {
+    const second=sample();
+    assert.deepEqual(loadWorkspace(),persisted);
+    assert.notEqual(first.id,second.id);
+    assert.notEqual(first.screens[0].id,second.screens[0].id);
+    assert.equal(second.screens[0].nodes.find(n=>n.label==='メニューを見る').to,second.screens[1].id);
+    assert.equal(second.screens[1].nodes.find(n=>n.kind==='nav').to,second.screens[0].id);
+  }finally{delete globalThis.localStorage;}
+});
+
+test('preview is its own screen, not a modal or a permanent brand header',async()=>{
+  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
+  assert.match(html,/<main id="preview-screen"/);
+  assert.doesNotMatch(html,/<dialog[^>]*id="preview|class="brand"/);
+  assert.match(html,/<details id="edit-menu"/);
+  assert.match(html,/id="close-preview"/);
 });

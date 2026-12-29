@@ -1,4 +1,4 @@
-import {parts} from './parts.js?v=2';
+import {parts} from './parts.js?v=3';
 
 const key = 'iris-canvas.projects.v1';
 export const uid = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -14,7 +14,7 @@ function imageURL(value) {
   } catch {return '';}
 }
 export function newScreen(name='新しい画面') {
-  return {id:uid(),name,w:390,h:844,bg:'#f9f6f1',nodes:[]};
+  return {id:uid(),name,w:390,h:844,bg:'#f2f2f7',nodes:[]};
 }
 export function newProject(name='新しいプロジェクト') {
   return {format:'iris-canvas',version:1,id:uid(),name,screens:[newScreen('ホーム')]};
@@ -36,31 +36,27 @@ export function fitNode(node,screen) {
   return node;
 }
 
-function sample() {
+export function sample() {
   const p = newProject('北窓コーヒー');
   const home = p.screens[0];
   const menu = newScreen('メニュー');
   p.screens.push(menu);
   const add = (s,kind,x,y,label,other={}) => s.nodes.push({...newNode(kind,x,y),label,...other});
-  const tabs = [home.id,menu.id];
-  add(home,'caption',20,71,'KITAMADO COFFEE',{h:24});
-  add(home,'title',19,106,'北窓コーヒー');
-  add(home,'caption',20,163,'一杯ずつ、ゆっくり淹れる。',{h:32});
-  add(home,'photo',18,222,'ラテのイラスト',{h:277});
-  add(home,'title',19,524,'今日の一杯',{h:44});
-  add(home,'caption',20,578,'香ばしいエスプレッソと、まろやかなミルク。',{h:33});
-  add(home,'button',18,642,'メニューを見る',{w:354,h:52,to:menu.id});
-  add(home,'tabs',30,748,'ホーム / メニュー',{tabs});
-  add(menu,'nav',18,55,'メニュー',{to:home.id});
-  add(menu,'title',19,124,'メニュー');
-  add(menu,'search',18,189,'ドリンクを検索');
-  add(menu,'caption',20,261,'COFFEE',{h:24});
-  add(menu,'list',18,300,'カフェラテ',{detail:'¥550'});
-  add(menu,'list',18,369,'ドリップコーヒー',{detail:'¥480'});
-  add(menu,'list',18,438,'カプチーノ',{detail:'¥580'});
-  add(menu,'caption',20,532,'OTHER DRINKS',{h:24});
-  add(menu,'list',18,569,'チャイラテ',{detail:'¥600'});
-  add(menu,'tabs',30,748,'ホーム / メニュー',{tabs,activeTab:1});
+  home.bg = menu.bg = '#f2f2f7';
+  add(home,'title',20,77,'今日の一杯',{h:48});
+  add(home,'photo',16,141,'カフェラテのイラスト',{w:358,h:246,appearance:'hero'});
+  add(home,'title',20,404,'カフェラテ',{h:40,appearance:'product'});
+  add(home,'caption',20,449,'香ばしいエスプレッソと、まろやかなミルク。',{h:48});
+  add(home,'list',16,530,'メニューを見る',{w:358,h:58,detail:'4種',to:menu.id,appearance:'single'});
+  add(menu,'nav',12,48,'ホーム',{w:135,h:44,to:home.id,appearance:'backlink'});
+  add(menu,'title',20,97,'メニュー',{h:46});
+  add(menu,'search',16,158,'ドリンクを検索',{w:358,h:38,appearance:'searchfield'});
+  add(menu,'caption',28,228,'コーヒー',{h:23,appearance:'section'});
+  add(menu,'list',16,257,'カフェラテ',{w:358,h:54,detail:'¥550',appearance:'first'});
+  add(menu,'list',16,311,'ドリップコーヒー',{w:358,h:54,detail:'¥480',appearance:'middle'});
+  add(menu,'list',16,365,'カプチーノ',{w:358,h:54,detail:'¥580',appearance:'last'});
+  add(menu,'caption',28,449,'その他のドリンク',{h:23,appearance:'section'});
+  add(menu,'list',16,478,'チャイラテ',{w:358,h:54,detail:'¥600',appearance:'single'});
   return p;
 }
 
@@ -79,6 +75,7 @@ function normalizeProject(value) {
       if (!raw || !Object.hasOwn(parts,raw.kind)) return [];
       const node = newNode(raw.kind);
       Object.assign(node,{label:string(raw.label,node.label),detail:string(raw.detail),image:imageURL(raw.image),tint:color(raw.tint,'#69432e'),x:number(raw.x,node.x),y:number(raw.y,node.y),w:number(raw.w,node.w),h:number(raw.h,node.h),checked:raw.checked===true,to:screenIds.get(raw.to)||'',activeTab:clamp(number(raw.activeTab,0),0,4)});
+      if (['hero','product','single','backlink','searchfield','section','first','middle','last'].includes(raw.appearance)) node.appearance=raw.appearance;
       if (parts[node.kind].value) node.value=clamp(number(raw.value,node.value),0,parts[node.kind].value.max);
       if (Array.isArray(raw.tabs)) node.tabs = raw.tabs.slice(0,5).map(to => screenIds.get(to)||'');
       return [fitNode(node,screen)];
@@ -134,6 +131,7 @@ export function saveWorkspace(workspace) {
   catch {return false;}
 }
 export function projectPrompt(project) {
+  const appearances={hero:'角丸の写真',product:'左揃えの商品見出し',single:'独立したiOSリスト行（値は末尾）',first:'iOSグループリストの先頭行（値は末尾）',middle:'iOSグループリストの中間行（値は末尾）',last:'iOSグループリストの末尾行（値は末尾）',backlink:'前の画面へ戻るテキストリンク',searchfield:'リストを絞り込むiOS検索欄',section:'リストの節見出し'};
   const names = new Map(project.screens.map(screen=>[screen.id,screen.name]));
   return [
     'iOS 26のデザイン指針に沿うレスポンシブWebアプリ「'+project.name+'」を実装してください。',
@@ -143,7 +141,7 @@ export function projectPrompt(project) {
       '', '## '+screen.name+'（'+screen.w+' × '+screen.h+'、背景 '+screen.bg+'）',
       ...screen.nodes.map(node=>{
         const links = (node.kind==='tabs'||parts[node.kind].segments) ? (node.tabs||[]).map((id,i)=>names.has(id)?'タブ'+(i+1)+' → '+names.get(id):'').filter(Boolean) : names.has(node.to)?['遷移先 '+names.get(node.to)]:[];
-        const properties = [node.detail,node.image,node.tint?'色 '+node.tint:'',['toggle','checkbox'].includes(node.kind)?'初期状態 '+(node.checked?'オン':'オフ'):'',parts[node.kind].value?'初期値 '+(node.value??parts[node.kind].value.initial):'',(node.kind==='tabs'||parts[node.kind].segments)?'選択タブ '+((node.activeTab||0)+1):'',...links].filter(Boolean);
+        const properties = [appearances[node.appearance],node.detail,node.image,node.tint?'色 '+node.tint:'',['toggle','checkbox'].includes(node.kind)?'初期状態 '+(node.checked?'オン':'オフ'):'',parts[node.kind].value?'初期値 '+(node.value??parts[node.kind].value.initial):'',(node.kind==='tabs'||parts[node.kind].segments)?'選択タブ '+((node.activeTab||0)+1):'',...links].filter(Boolean);
         return '- '+parts[node.kind].name+(node.label?'「'+node.label+'」':'')+' — x='+node.x+', y='+node.y+', 幅='+node.w+', 高さ='+node.h+(properties.length?'、'+properties.join('、'):'');
       })
     ])
