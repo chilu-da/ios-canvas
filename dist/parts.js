@@ -14,7 +14,22 @@ export const parts = {
   ...extraParts,
 };
 
+export const settingsGlyphs={bell:'ベル',moon:'月',sound:'サウンド',spark:'触覚'};
+export const partAppearances={
+  title:[['','標準'],['product','商品見出し'],['ios-title','iOS 大見出し']],
+  caption:[['','標準'],['section','節見出し'],['ios-section','iOS 節見出し'],['ios-footnote','iOS 説明文']],
+  photo:[['','標準'],['hero','角丸写真']],
+  nav:[['','標準'],['backlink','戻るテキスト'],['ios-back','iOS 丸型戻るボタン']],
+  search:[['','標準'],['searchfield','検索フィールド'],['ios-search','iOS システム検索欄']],
+  list:[['','標準'],['first','グループ先頭'],['middle','グループ中間'],['last','グループ末尾'],['single','独立行'],['ios-first','iOS グループ先頭'],['ios-middle','iOS グループ中間'],['ios-last','iOS グループ末尾'],['ios-single','iOS 独立行']],
+  toggle:[['','標準'],['ios-first','iOS グループ先頭'],['ios-middle','iOS グループ中間'],['ios-last','iOS グループ末尾'],['ios-single','iOS 独立行']],
+};
+const iosRows=['ios-first','ios-middle','ios-last','ios-single'];
 const paths = {
+  moon:'<path d="M19.5 15.7A9 9 0 0 1 8.3 4.5a9 9 0 1 0 11.2 11.2Z" fill="currentColor" stroke="none"/>',
+  sound:'<path d="M4 9h4l5-4v14l-5-4H4zM16 8c2 2 2 6 0 8m3-11c4 4 4 10 0 14"/>',
+  spark:'<path d="M12 3v18m-7-15 14 12M5 18 19 6"/>',
+
   menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
   lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   calendar:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M8 3v4m8-4v4"/>',
@@ -77,7 +92,17 @@ export function renderPart(node, navigate, state) {
   const toggle = kind === 'toggle' && state;
   const body = toggle ? el('button','node-body part-toggle') : control(label || parts[kind].name, kind === 'nav' || kind === 'tabs' ? '' : to, navigate, 'node-body part-'+kind);
   if (node.appearance) body.dataset.appearance = node.appearance;
-  if (kind === 'nav' && node.appearance === 'backlink') {
+  if(kind==='nav' && node.appearance==='ios-back'){
+    const back=control((label?label+'に':'前の画面に')+'戻る',to,navigate,'ios-back');
+    back.append(icon('back'));body.append(back);
+  } else if(kind==='list' && iosRows.includes(node.appearance)){
+    if(Object.hasOwn(settingsGlyphs,node.glyph)){
+      const badge=el('span','ios-list-glyph');badge.append(icon(node.glyph));body.append(badge);
+    }
+    body.append(el('span','list-text line-clamp',label));
+    if(node.detail)body.append(el('small','ios-list-detail',node.detail));
+    if(to)body.append(icon('chevron'));
+  } else if (kind === 'nav' && node.appearance === 'backlink') {
     const back=control(label, to, navigate, 'back-link');
     back.append(icon('back'),el('span','',label));
     body.append(back);
@@ -85,7 +110,7 @@ export function renderPart(node, navigate, state) {
     body.append(el('span','list-text line-clamp',label));
     if (node.detail) body.append(el('small','price',node.detail));
     if (to) body.append(icon('chevron'));
-  } else if (kind === 'search' && node.appearance === 'searchfield' && state) {
+  } else if (kind === 'search' && ['searchfield','ios-search'].includes(node.appearance) && state) {
     const field = el('input');
     field.type='search';field.placeholder=label;field.setAttribute('aria-label',label);
     field.value=state.text||'';
@@ -114,6 +139,7 @@ export function renderPart(node, navigate, state) {
     body.append(icon('search'),el('span','line-clamp',label));
   } else if (kind === 'toggle') {
     body.setAttribute('role','switch');
+    body.setAttribute('aria-label',label);
     body.setAttribute('aria-checked', String(Boolean(toggle ? state.checked : node.checked)));
     if (toggle) body.onclick = () => {
       state.checked = !state.checked;
@@ -134,6 +160,24 @@ export function renderPart(node, navigate, state) {
 function filterPreview(device,query) {
   if (!device) return;
   const text=query.trim().toLocaleLowerCase('ja');
+  const iosSearch=device.querySelector('.part-search[data-appearance="ios-search"]');
+  if(iosSearch){
+    const root=iosSearch.closest('.node');
+    const rows=[...device.querySelectorAll('.node:has(.part-list[data-appearance^="ios-"],.part-toggle[data-appearance^="ios-"])')];
+    let y=parseInt(root.style.top)+parseInt(root.style.height)+24;
+    for(const row of rows){
+      row.dataset.originalY??=row.style.top;
+      const match=!text||row.textContent.toLocaleLowerCase('ja') .includes(text);
+      row.hidden=!match;
+      row.style.top=text?y+'px':row.dataset.originalY;
+      row.classList.toggle('ios-search-result',!!text);
+      if(match&&text)y+=parseInt(row.style.height)+5;
+    }
+    for(const caption of device.querySelectorAll('.node:has([data-appearance="ios-section"],[data-appearance="ios-footnote"])'))caption.hidden=!!text;
+    const empty=device.querySelector('.search-empty');
+    if(empty){empty.hidden=!text||rows.some(row=>!row.hidden);empty.style.top=(parseInt(root.style.top)+parseInt(root.style.height)+28)+'px';}
+    return;
+  }
   const amounts = [...device.querySelectorAll('.node:has(.part-list[data-appearance])')];
   let index=0;
   for (const row of amounts) {
@@ -168,9 +212,9 @@ export function renderDevice(screen,scale,options={}) {
     item.append(renderPart(node,options.navigate,options.states?.(node)));
     device.append(item);
   }
-  const search = device.querySelector('.part-search[data-appearance="searchfield"] input');
+  const search = device.querySelector('.part-search:is([data-appearance="searchfield"],[data-appearance="ios-search"]) input');
   if(search){
-    const empty=el('p','search-empty','該当するドリンクはありません');empty.hidden=true;
+    const empty=el('p','search-empty',search.closest('[data-appearance=ios-search]')?'該当する設定はありません':'該当するドリンクはありません');empty.hidden=true;
     device.append(empty);filterPreview(device,search.value);
   }
   device.append(el('div','home-indicator'));

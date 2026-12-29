@@ -1,8 +1,8 @@
-import {parts,el,icon,fillIcon,placeNode,renderDevice} from './parts.js?v=3';
+import {parts,el,icon,fillIcon,placeNode,renderDevice,partAppearances,settingsGlyphs} from './parts.js?v=4';
 import {iosColors, monoColors, paletteValue, normalizeHex} from './palette.js';
 import {splitOptions} from './extra-parts.js';
 import {clampZoom,zoomFromWheel,locateAnchor,anchorCorrection,keepPanBounded} from './viewport.js';
-import {uid,clamp,newScreen,newProject,newNode,fitNode,sample,loadWorkspace,saveWorkspace,readProject,projectPrompt} from './projects.js?v=3';
+import {uid,clamp,newScreen,newProject,newNode,fitNode,sample,loadWorkspace,saveWorkspace,readProject,projectPrompt} from './projects.js?v=4';
 
 const $ = id => document.getElementById(id);
 const workspace = loadWorkspace();
@@ -121,7 +121,7 @@ function renderProjects() {
   const controls = workspace.projects.map(p=>buttons(p.name,p===project?'check':'layers',()=>openProject(p),''));
   controls.push(el('hr'),buttons('新規プロジェクト','plus',createProject,''),
     buttons('JSONを開く','upload',importProject,''),
-    buttons('サンプルを追加','cup',()=>{const p=sample();workspace.projects.push(p);openProject(p);},''));
+    buttons('新しいサンプルを追加','plus',()=>{const p=sample();workspace.projects.push(p);openProject(p);},''));
   menu.replaceChildren(...controls);
   $('project-title').textContent = project.name;
   updateGlassState();
@@ -365,7 +365,9 @@ function renderInspector() {
     if (node.kind!=='divider') root.append(field(segmented?'タブ名（ / 区切り）':node.kind==='photo'?'代替テキスト':'ラベル',node.label,v=>node.label=v,{refresh:segmented}));
     if (node.kind==='list'||spec.detail!==undefined) root.append(field(spec.choice?'候補（ / 区切り）':'補足・プレースホルダー',node.detail||'',v=>node.detail=v,{refresh:!!spec.choice}));
     if (node.kind==='photo') root.append(field('画像URL（HTTPS）',node.image,v=>{node.image=v.startsWith('https://')?v:'';},{type:'url',refresh:true}));
-    if (spec.tint||['button','tabs','nav','toggle'].includes(node.kind)) root.append(colorField('アクセント色',node.tint||'#69432e',v=>node.tint=v));
+    if(partAppearances[node.kind])root.append(field('スタイル',node.appearance||'',v=>{if(v)node.appearance=v;else delete node.appearance;},{options:partAppearances[node.kind],refresh:true}));
+    if(node.kind==='list'&&node.appearance?.startsWith('ios-'))root.append(field('行のアイコン',node.glyph||'',v=>{if(v)node.glyph=v;else delete node.glyph;},{options:[['','なし'],...Object.entries(settingsGlyphs)],refresh:true}));
+    if (spec.tint||['button','tabs','nav','toggle'].includes(node.kind)||node.kind==='list'&&node.glyph) root.append(colorField('アクセント色',node.tint||'#69432e',v=>node.tint=v));
     if (['toggle','checkbox'].includes(node.kind)) root.append(field('初期状態をオンにする',node.checked,v=>node.checked=v,{type:'checkbox'}));
     if (spec.value) root.append(field('初期値',node.value??spec.value.initial,v=>node.value=v,{type:'number',min:0,max:spec.value.max,refresh:true}));
     if (spec.choice) {
@@ -437,8 +439,44 @@ function render(refresh=true) {
 let previewStart;
 let previewIds = [];
 const previewToggles = new Map();
-function renderPreview() {
-  if ($('preview-screen').hidden) return;
+let navigationAnimations = [];
+let shellAnimation=null;
+let previewClosing=false;
+let previewLeaving=false;
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const ease='cubic-bezier(.22,.75,.26,1)';
+function clearNavigationMotion(){
+  navigationAnimations.forEach(animation=>animation.cancel()); navigationAnimations=[];
+  $('preview-phone').querySelectorAll('.preview-outgoing').forEach(node=>node.remove());
+  for(const node of $('preview-phone').children)node.style.zIndex='';
+}
+function slideScreens(stage,previous,incoming,direction){
+  previous.classList.add('preview-outgoing');
+  previous.inert=true;previous.setAttribute('aria-hidden','true');
+  const offset=direction==='push';
+  const options={duration:300,easing:ease,fill:'both'};
+  const incomingMotion=incoming.animate([{transform:'translateX('+(offset?100:-26)+'%)'},{transform:'translateX(0%)'}],options);
+  const outgoingMotion=previous.animate([{transform:'translateX(0%)'},{transform:'translateX('+(offset?-26:100)+'%)'}],options);
+  if(!offset){previous.style.zIndex=2;incoming.style.zIndex=1;}
+  navigationAnimations=[incomingMotion,outgoingMotion];
+  Promise.allSettled(navigationAnimations.map(animation=>animation.finished)).then(()=>{
+    if(navigationAnimations[0]!==incomingMotion)return;
+    clearNavigationMotion();
+    incoming.style.zIndex='';
+  });
+}
+function changeScreen(id) {
+  if(previewClosing||previewLeaving||navigationAnimations.length)return;
+  const current=previewIds.at(-1);
+  if(id===current||!project.screens.some(s=>s.id===id))return;
+  const back=previewIds.at(-2)===id;
+  if(back)previewIds.pop();else previewIds.push(id);
+  renderPreview(back?'pop':'push');
+  $('preview-phone').focus({preventScroll:true});
+}
+function renderPreview(direction) {
+  if ($('preview-screen').hidden||previewClosing||previewLeaving) return;
+  clearNavigationMotion();
   const screen = project.screens.find(s=>s.id===previewIds.at(-1));
   const stage=$('preview-phone');
   if(!screen || !stage.clientWidth || !stage.clientHeight) return;
@@ -447,11 +485,7 @@ function renderPreview() {
   $('preview-name').textContent = screen.name;
   $('preview-back').disabled = previewIds.length<2;
   const phone = renderDevice(screen,scale,{
-    navigate:id=>{
-      if (id===screen.id || !project.screens.some(s=>s.id===id)) return;
-      if(previewIds.at(-2)===id)previewIds.pop();else previewIds.push(id);
-      renderPreview();$('preview-phone').focus({preventScroll:true});
-    },
+    navigate:changeScreen,
     states:node=>{
       if (!previewToggles.has(node.id)) previewToggles.set(node.id,{checked:node.checked,number:node.value,selection:node.activeTab,text:''});
       return previewToggles.get(node.id);
@@ -464,7 +498,10 @@ function renderPreview() {
     control.prepend(host);
     return {host,tinted:control.classList.contains('part-button')};
   });
-  $('preview-phone').replaceChildren(phone);
+  const previous=stage.firstElementChild;
+  if(previous&&['push','pop'].includes(direction)&&!reducedMotion.matches&&typeof phone.animate==='function'){
+    stage.append(phone);slideScreens(stage,previous,phone,direction);
+  }else stage.replaceChildren(phone);
   updateGlassState();
 }
 function applyPan() {
@@ -688,39 +725,73 @@ $('import-file').onchange = async event=>{
     showImportNote(error instanceof SyntaxError ? '有効なJSONファイルを選択してください' : error.message);
   }
 };
+function shellMotion(entering,complete){
+  const view=$('preview-screen');
+  shellAnimation?.cancel();shellAnimation=null;
+  if(reducedMotion.matches||typeof view.animate!=='function'){complete();return;}
+  const inFrames=[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'translateY(0px)'}];
+  const outFrames=[{opacity:1,transform:'translateY(0px)'},{opacity:0,transform:'translateY(12px)'}];
+  const animation=view.animate(entering?inFrames:outFrames,{duration:entering?260:230,easing:ease,fill:'both'});
+  shellAnimation=animation;
+  animation.finished.then(()=>{
+    if(shellAnimation!==animation)return;
+    shellAnimation=null;complete();animation.cancel();
+  },()=>{});
+}
 function startPreview(recordHistory=true) {
   closeMenus();closeContext(false);$('edit-menu').open=false;
-  if (!$('preview-screen').hidden) return;
-  previewStart = activeScreen().id;
-  previewIds = [previewStart];
-  previewToggles.clear();
-  $('app').inert=true;$('app').setAttribute('aria-hidden','true');
-  $('preview-screen').hidden=false;
-  if(recordHistory) history.pushState({...history.state,irisCanvasPreview:true},'');
-  $('close-preview').focus({preventScroll:true});
-  renderPreview();
-}
-$('play').onclick=()=>startPreview();
-$('preview-reset').onclick = ()=>{
+  const view=$('preview-screen');
+  if(!view.hidden&&!previewClosing&&!previewLeaving)return;
+  shellAnimation?.cancel();shellAnimation=null;
+  clearNavigationMotion();
+  previewClosing=false;previewLeaving=false;
+  previewStart=activeScreen().id;
   previewIds=[previewStart];
   previewToggles.clear();
+  $('app').inert=true;$('app').setAttribute('aria-hidden','true');
+  view.inert=false;view.hidden=false;
+  if(recordHistory)history.pushState({...history.state,irisCanvasPreview:true},'');
   renderPreview();
+  $('close-preview').focus({preventScroll:true});
+  shellMotion(true,()=>{});
+}
+$('play').onclick=()=>startPreview();
+$('preview-reset').onclick=()=>{
+  if(previewClosing||previewLeaving)return;
+  const moved=previewIds.length>1;
+  previewIds=[previewStart];previewToggles.clear();
+  renderPreview(moved?'pop':undefined);
 };
-$('preview-back').onclick = ()=>{if (previewIds.length>1) previewIds.pop();renderPreview();};
+$('preview-back').onclick=()=>{
+  if(previewIds.length<2||previewClosing||previewLeaving||navigationAnimations.length)return;
+  previewIds.pop();renderPreview('pop');$('preview-phone').focus({preventScroll:true});
+};
 function finishPreview() {
-  if ($('preview-screen').hidden) return;
-  $('preview-screen').hidden=true;
-  $('app').inert=false;$('app').removeAttribute('aria-hidden');
-  previewLenses=[];$('preview-phone').replaceChildren();updateGlassState();
-  $('play').focus({preventScroll:true});
+  const view=$('preview-screen');
+  if(view.hidden||previewClosing)return;
+  previewClosing=true;
+  clearNavigationMotion();
+  view.inert=true;
+  shellMotion(false,()=>{
+    view.hidden=true;view.inert=false;
+    $('app').inert=false;$('app').removeAttribute('aria-hidden');
+    previewLenses=[];$('preview-phone').replaceChildren();updateGlassState();
+    previewClosing=false;previewLeaving=false;
+    $('play').focus({preventScroll:true});
+  });
 }
 function leavePreview() {
-  if (history.state?.irisCanvasPreview) history.back();
+  if(previewClosing||previewLeaving)return;
+  previewLeaving=true;
+  if(history.state?.irisCanvasPreview) history.back();
   else finishPreview();
 }
 if(history.state?.irisCanvasPreview){const state={...history.state};delete state.irisCanvasPreview;history.replaceState(state,'');}
 $('close-preview').onclick=leavePreview;
 window.addEventListener('popstate',event=>{if(event.state?.irisCanvasPreview)startPreview(false);else finishPreview();});
+reducedMotion.addEventListener?.('change',()=>{
+  if(reducedMotion.matches){for(const animation of navigationAnimations)animation.finish();shellAnimation?.finish();}
+});
 $('prompt').onclick = ()=>{
   closeMenus();
   $('prompt-text').value = projectPrompt(project);
@@ -791,7 +862,8 @@ renderPalette();
 persist();
 render();
 new ResizeObserver(()=>{if (!motion) renderBoard();}).observe(board);
-new ResizeObserver(renderPreview).observe($('preview-phone'));
+let previewSize='';
+new ResizeObserver(()=>{const stage=$('preview-phone'),size=stage.clientWidth+'x'+stage.clientHeight;if(size!==previewSize){previewSize=size;renderPreview();}}).observe($('preview-phone'));
 
 
 // A failed optional renderer must not stop editing or hide the native toolbar.

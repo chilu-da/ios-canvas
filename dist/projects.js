@@ -1,4 +1,4 @@
-import {parts} from './parts.js?v=3';
+import {parts,partAppearances,settingsGlyphs} from './parts.js?v=4';
 
 const key = 'iris-canvas.projects.v1';
 export const uid = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -37,6 +37,51 @@ export function fitNode(node,screen) {
 }
 
 export function sample() {
+  const project = newProject('設定');
+  const home=project.screens[0], notifications=newScreen('通知'), focus=newScreen('集中モード');
+  home.name='設定';
+  project.screens.push(notifications,focus);
+  const add=(screen,kind,x,y,label,extra={})=>screen.nodes.push({...newNode(kind,x,y),label,...extra});
+  const title=(screen,y,label)=>add(screen,'title',20,y,label,{w:350,h:47,appearance:'ios-title'});
+  const section=(screen,y,label)=>add(screen,'caption',32,y,label,{w:326,h:23,appearance:'ios-section'});
+  const foot=(screen,y,label)=>add(screen,'caption',32,y,label,{w:326,h:48,appearance:'ios-footnote'});
+  const row=(screen,y,label,glyph,tint,to,edge)=>add(screen,'list',16,y,label,{w:358,h:54,glyph,tint,to,appearance:'ios-'+edge});
+  const toggle=(screen,y,label,checked,edge)=>add(screen,'toggle',16,y,label,{w:358,h:52,checked,tint:'#34C759',appearance:'ios-'+edge});
+  const back=(screen)=>add(screen,'nav',16,54,'設定',{w:48,h:46,to:home.id,appearance:'ios-back',tint:'#0088FF'});
+  title(home,64,'設定');
+  add(home,'search',16,125,'検索',{w:358,h:44,appearance:'ios-search'});
+  section(home,203,'通知と集中');
+  row(home,235,'通知','bell','#FF383C',notifications.id,'first');
+  row(home,289,'集中モード','moon','#6155F5',focus.id,'last');
+  section(home,388,'操作の反応');
+  toggle(home,419,'システムの触覚',true,'first');
+  toggle(home,471,'キーボードのサウンド',false,'last');
+  foot(home,531,'操作したときのサウンドや触覚の動作を調整します。');
+  back(notifications);
+  title(notifications,117,'通知');
+  section(notifications,194,'通知の表示');
+  toggle(notifications,225,'ロック画面',true,'first');
+  toggle(notifications,277,'通知センター',true,'middle');
+  toggle(notifications,329,'バナー',true,'last');
+  section(notifications,423,'通知の反応');
+  toggle(notifications,454,'サウンド',true,'first');
+  toggle(notifications,506,'バッジ',true,'last');
+  foot(notifications,566,'通知の表示場所と、通知を受信したときの動作を選びます。');
+  back(focus);
+  title(focus,117,'集中モード');
+  section(focus,194,'おやすみモード');
+  toggle(focus,225,'集中モードをオン',false,'single');
+  foot(focus,285,'必要なときに通知を消音して、目の前の作業に集中できます。');
+  section(focus,376,'オプション');
+  toggle(focus,407,'通知を消音',true,'first');
+  toggle(focus,459,'ロック画面を暗くする',false,'middle');
+  toggle(focus,511,'集中モード状況を共有',false,'last');
+  foot(focus,571,'通知を抑えていることを相手に伝えられます。');
+  return project;
+}
+
+// Only pristine, exact older templates may change the active demo. Never overwrite a project.
+function legacyCoffeeSample() {
   const p = newProject('北窓コーヒー');
   const home = p.screens[0];
   const menu = newScreen('メニュー');
@@ -60,6 +105,62 @@ export function sample() {
   return p;
 }
 
+function legacyOriginalCoffeeSample() {
+  const project = newProject('北窓コーヒー'), home=project.screens[0], menu=newScreen('メニュー');
+  project.screens.push(menu); home.bg=menu.bg='#f9f6f1';
+  const add=(s,kind,x,y,label,other={})=>s.nodes.push({...newNode(kind,x,y),label,...other});
+  const tabs=[home.id,menu.id];
+  add(home,'caption',20,71,'KITAMADO COFFEE',{h:24});
+  add(home,'title',19,106,'北窓コーヒー');
+  add(home,'caption',20,163,'一杯ずつ、ゆっくり淹れる。',{h:32});
+  add(home,'photo',18,222,'ラテのイラスト',{h:277});
+  add(home,'title',19,524,'今日の一杯',{h:44});
+  add(home,'caption',20,578,'香ばしいエスプレッソと、まろやかなミルク。',{h:33});
+  add(home,'button',18,642,'メニューを見る',{w:354,h:52,to:menu.id});
+  add(home,'tabs',30,748,'ホーム / メニュー',{tabs});
+  add(menu,'nav',18,55,'メニュー',{to:home.id});
+  add(menu,'title',19,124,'メニュー');
+  add(menu,'search',18,189,'ドリンクを検索');
+  add(menu,'caption',20,261,'COFFEE',{h:24});
+  add(menu,'list',18,300,'カフェラテ',{detail:'¥550'});
+  add(menu,'list',18,369,'ドリップコーヒー',{detail:'¥480'});
+  add(menu,'list',18,438,'カプチーノ',{detail:'¥580'});
+  add(menu,'caption',20,532,'OTHER DRINKS',{h:24});
+  add(menu,'list',18,569,'チャイラテ',{detail:'¥600'});
+  add(menu,'tabs',30,748,'ホーム / メニュー',{tabs,activeTab:1});
+  return project;
+}
+function sortedShape(value) {
+  if(Array.isArray(value))return value.map(sortedShape);
+  if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,sortedShape(value[key])]));
+  return value;
+}
+function fingerprint(project) {
+  const keys=project.screens.flatMap(screen=>[screen.id,...screen.nodes.map(node=>node.id)]);
+  if(keys.some(key=>typeof key!=='string'||!key)||new Set(keys).size!==keys.length)return null;
+  const ids=new Map(project.screens.map((screen,i)=>[screen.id,i]));
+  const link=id=>ids.has(id)?{screen:ids.get(id)}:id;
+  const {id,...shape}=project;
+  shape.screens=project.screens.map(({id,nodes,...screen})=>({...screen,nodes:nodes.map(({id,...node})=>{
+    if(Object.hasOwn(node,'to'))node.to=link(node.to);
+    if(Array.isArray(node.tabs))node.tabs=node.tabs.map(link);
+    return node;
+  })}));
+  return JSON.stringify(sortedShape(shape));
+}
+export function upgradeDefaultSample(workspace) {
+  if(workspace.defaultSampleRevision===2)return workspace;
+  const current=workspace.projects.find(p=>p.id===workspace.current);
+  if(current?.name!=='北窓コーヒー')return workspace;
+  try {
+    const shape=fingerprint(current);
+    if(!shape || ![legacyCoffeeSample(),legacyOriginalCoffeeSample()].some(p=>fingerprint(p)===shape))return workspace;
+    const newest=sample();
+    const existing=workspace.projects.find(p=>fingerprint(p)===fingerprint(newest));
+    return {...workspace,defaultSampleRevision:2,current:(existing||newest).id,projects:existing?workspace.projects:[...workspace.projects,newest]};
+  }catch{return workspace;}
+}
+
 function normalizeProject(value) {
   if (value?.format !== 'iris-canvas' || value.version !== 1 || !Array.isArray(value.screens) || !value.screens.length) throw new Error('対応するプロジェクトJSONを選択してください');
   const screenIds = new Map();
@@ -75,7 +176,8 @@ function normalizeProject(value) {
       if (!raw || !Object.hasOwn(parts,raw.kind)) return [];
       const node = newNode(raw.kind);
       Object.assign(node,{label:string(raw.label,node.label),detail:string(raw.detail),image:imageURL(raw.image),tint:color(raw.tint,'#69432e'),x:number(raw.x,node.x),y:number(raw.y,node.y),w:number(raw.w,node.w),h:number(raw.h,node.h),checked:raw.checked===true,to:screenIds.get(raw.to)||'',activeTab:clamp(number(raw.activeTab,0),0,4)});
-      if (['hero','product','single','backlink','searchfield','section','first','middle','last'].includes(raw.appearance)) node.appearance=raw.appearance;
+      if (partAppearances[node.kind]?.some(([value])=>value===raw.appearance) && raw.appearance) node.appearance=raw.appearance;
+      if (node.kind==='list' && Object.hasOwn(settingsGlyphs,raw.glyph)) node.glyph=raw.glyph;
       if (parts[node.kind].value) node.value=clamp(number(raw.value,node.value),0,parts[node.kind].value.max);
       if (Array.isArray(raw.tabs)) node.tabs = raw.tabs.slice(0,5).map(to => screenIds.get(to)||'');
       return [fitNode(node,screen)];
@@ -121,10 +223,10 @@ export function readProject(text) {
 export function loadWorkspace() {
   try {
     const stored = JSON.parse(localStorage.getItem(key)||'null');
-    if (stored?.projects?.length && stored.projects.every(p=>p?.version===1 && p?.screens?.length)) return stored;
+    if (stored?.projects?.length && stored.projects.every(p=>p?.version===1 && p?.screens?.length)) return upgradeDefaultSample(stored);
   } catch {}
   const project = sample();
-  return {current:project.id,projects:[project]};
+  return {current:project.id,projects:[project],defaultSampleRevision:2};
 }
 export function saveWorkspace(workspace) {
   try {localStorage.setItem(key,JSON.stringify(workspace));return true;}
@@ -141,7 +243,7 @@ export function projectPrompt(project) {
       '', '## '+screen.name+'（'+screen.w+' × '+screen.h+'、背景 '+screen.bg+'）',
       ...screen.nodes.map(node=>{
         const links = (node.kind==='tabs'||parts[node.kind].segments) ? (node.tabs||[]).map((id,i)=>names.has(id)?'タブ'+(i+1)+' → '+names.get(id):'').filter(Boolean) : names.has(node.to)?['遷移先 '+names.get(node.to)]:[];
-        const properties = [appearances[node.appearance],node.detail,node.image,node.tint?'色 '+node.tint:'',['toggle','checkbox'].includes(node.kind)?'初期状態 '+(node.checked?'オン':'オフ'):'',parts[node.kind].value?'初期値 '+(node.value??parts[node.kind].value.initial):'',(node.kind==='tabs'||parts[node.kind].segments)?'選択タブ '+((node.activeTab||0)+1):'',...links].filter(Boolean);
+        const properties = [partAppearances[node.kind]?.find(([value])=>value===node.appearance)?.[1]||appearances[node.appearance],node.glyph?settingsGlyphs[node.glyph]+'のアイコン':'',node.detail,node.image,node.tint?'色 '+node.tint:'',['toggle','checkbox'].includes(node.kind)?'初期状態 '+(node.checked?'オン':'オフ'):'',parts[node.kind].value?'初期値 '+(node.value??parts[node.kind].value.initial):'',(node.kind==='tabs'||parts[node.kind].segments)?'選択タブ '+((node.activeTab||0)+1):'',...links].filter(Boolean);
         return '- '+parts[node.kind].name+(node.label?'「'+node.label+'」':'')+' — x='+node.x+', y='+node.y+', 幅='+node.w+', 高さ='+node.h+(properties.length?'、'+properties.join('、'):'');
       })
     ])
