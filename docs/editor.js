@@ -2,7 +2,7 @@ import {parts,el,icon,fillIcon,placeNode,renderDevice,partAppearances,settingsGl
 import {iosColors, monoColors, paletteValue, normalizeHex} from './palette.js';
 import {splitOptions} from './extra-parts.js';
 import {clampZoom,zoomFromWheel,locateAnchor,anchorCorrection,keepPanBounded} from './viewport.js';
-import {uid,clamp,newScreen,newProject,newNode,fitNode,sample,loadWorkspace,saveWorkspace,readProject,projectPrompt} from './projects.js?v=4';
+import {uid,clamp,newScreen,newProject,newNode,fitNode,sample,loadWorkspace,saveWorkspace,readProject,projectPrompt} from './projects.js?v=5';
 
 const $ = id => document.getElementById(id);
 const workspace = loadWorkspace();

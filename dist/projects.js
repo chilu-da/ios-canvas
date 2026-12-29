@@ -149,15 +149,31 @@ function fingerprint(project) {
   return JSON.stringify(sortedShape(shape));
 }
 export function upgradeDefaultSample(workspace) {
-  if(workspace.defaultSampleRevision===2)return workspace;
-  const current=workspace.projects.find(p=>p.id===workspace.current);
-  if(current?.name!=='北窓コーヒー')return workspace;
+  // Only the two exact, unedited built-in coffee templates may be removed.
+  // Revision 2 kept each old template beside the new sample, so check every project on every load.
   try {
-    const shape=fingerprint(current);
-    if(!shape || ![legacyCoffeeSample(),legacyOriginalCoffeeSample()].some(p=>fingerprint(p)===shape))return workspace;
-    const newest=sample();
-    const existing=workspace.projects.find(p=>fingerprint(p)===fingerprint(newest));
-    return {...workspace,defaultSampleRevision:2,current:(existing||newest).id,projects:existing?workspace.projects:[...workspace.projects,newest]};
+    const all=workspace?.projects;
+    if(!Array.isArray(all)||!all.length||!all.some(p=>p?.name==='北窓コーヒー'))return workspace;
+    const ids=all.map(p=>p?.id);
+    if(ids.some(id=>typeof id!=='string'||!id)||new Set(ids).size!==ids.length||!ids.includes(workspace.current))return workspace;
+    if(all.some(p=>p.format!=='iris-canvas'||p.version!==1||!Array.isArray(p.screens)||!p.screens.length||
+      p.screens.some(screen=>!screen||!Array.isArray(screen.nodes)||screen.nodes.some(node=>!node))))return workspace;
+    const shapes=all.map(fingerprint);
+    if(shapes.some(shape=>!shape))return workspace;
+    const legacy=new Set([legacyCoffeeSample(),legacyOriginalCoffeeSample()].map(fingerprint));
+    const remove=all.map((project,i)=>project.name==='北窓コーヒー'&&legacy.has(shapes[i]));
+    if(!remove.some(Boolean))return workspace;
+    let remaining=all.filter((_,i)=>!remove[i]);
+    const newest=sample(), newestShape=fingerprint(newest);
+    if(!newestShape)return workspace;
+    const existing=all.find((_,i)=>!remove[i]&&shapes[i]===newestShape);
+    const target=existing||newest;
+    if(!existing){
+      if(ids.includes(newest.id))return workspace;
+      remaining=[...remaining,newest];
+    }
+    const current=remove[ids.indexOf(workspace.current)]?target.id:workspace.current;
+    return {...workspace,defaultSampleRevision:3,current,projects:remaining};
   }catch{return workspace;}
 }
 
@@ -226,7 +242,7 @@ export function loadWorkspace() {
     if (stored?.projects?.length && stored.projects.every(p=>p?.version===1 && p?.screens?.length)) return upgradeDefaultSample(stored);
   } catch {}
   const project = sample();
-  return {current:project.id,projects:[project],defaultSampleRevision:2};
+  return {current:project.id,projects:[project],defaultSampleRevision:3};
 }
 export function saveWorkspace(workspace) {
   try {localStorage.setItem(key,JSON.stringify(workspace));return true;}

@@ -50,7 +50,7 @@ test('the static build serves locally bundled scripts from a GitHub Pages repo s
   const root = new URL('../dist/', import.meta.url);
   const index = await readFile(new URL('index.html',root),'utf8');
   const paths = [...index.matchAll(/(?:src|href)="([^"]+)"/g)].map(match=>match[1]);
-  assert.deepEqual(paths, ['./favicon.svg?v=2','./favicon.ico?v=714e2ef982','./favicon-714e2ef982-16.png','./favicon-714e2ef982-32.png','./favicon-714e2ef982-64.png','./favicon-714e2ef982-128.png','./apple-touch-icon.png?v=714e2ef982','style.css?v=7','glass-ui.css','editor.js?v=5']);
+  assert.deepEqual(paths, ['./favicon.svg?v=2','./favicon.ico?v=714e2ef982','./favicon-714e2ef982-16.png','./favicon-714e2ef982-32.png','./favicon-714e2ef982-64.png','./favicon-714e2ef982-128.png','./apple-touch-icon.png?v=714e2ef982','style.css?v=7','glass-ui.css','editor.js?v=6']);
   for (const path of paths) assert.ok((await readFile(new URL(path,root))).byteLength);
   const editor = await readFile(new URL('editor.js',root),'utf8');
   assert.ok(editor.includes("import('./glass-ui.js')"));
@@ -85,30 +85,72 @@ test('preview is its own screen, not a modal or a permanent brand header',async(
   assert.match(html,/id="close-preview"/);
 });
 
-for(const version of [0,1])test('only an exact unedited earlier sample v'+version+' is upgraded with a separate fresh project, once',async()=>{
-  const original=JSON.parse(await readFile(new URL('fixtures/legacy-coffee-v'+version+'.json',import.meta.url),'utf8'));
+const legacyFixture=async version=>JSON.parse(await readFile(new URL('fixtures/legacy-coffee-v'+version+'.json',import.meta.url),'utf8'));
+const snapshotFixture=async version=>(await legacyFixture(version)).projects[0];
+for(const version of [0,1])test('removes only the exact built-in older sample v'+version+' even after revision 2',async()=>{
+  const original=await legacyFixture(version);
   const {upgradeDefaultSample}=await import('../dist/projects.js');
+  const before=structuredClone(original);
   const upgraded=upgradeDefaultSample(original);
-  assert.equal(upgraded.defaultSampleRevision,2);
-  assert.equal(upgraded.projects.length,2);
-  assert.deepEqual(upgraded.projects[0],original.projects[0]);
+  assert.deepEqual(original,before);
+  assert.equal(upgraded.defaultSampleRevision,3);
+  assert.equal(upgraded.projects.length,1);
   assert.equal(upgraded.projects.find(p=>p.id===upgraded.current).name,'設定');
   assert.equal(upgradeDefaultSample(upgraded),upgraded);
-  const openedOld={...upgraded,current:original.current};
-  assert.equal(upgradeDefaultSample(openedOld),openedOld);
+  const existing=sample(), already={...original,defaultSampleRevision:2,projects:[...original.projects,existing],current:existing.id};
+  const result=upgradeDefaultSample(already);
+  assert.deepEqual(result.projects,[existing]);assert.equal(result.current,existing.id);
+  const fromOld={...already,current:before.current};
+  assert.equal(upgradeDefaultSample(fromOld).current,existing.id);
   for(const mutate of [
     p=>p.name='変更済み',p=>p.screens[0].bg='#222222',p=>p.screens[0].nodes[1].x+=1,
     p=>p.screens[0].nodes[2].detail='変更',p=>p.screens[0].nodes[1].id=p.screens[0].nodes[0].id,
     p=>p.screens[0].nodes.find(n=>n.to).to='screen:1',
-    p=>p.screens[0].nodes.reverse()
+    p=>p.screens[0].nodes.reverse(),p=>p.screens[0].nodes.pop(),
+    p=>p.screens[0].nodes[0].extra='ユーザー独自内容',p=>p.metadata={projectNotes:'keep'}
   ]){
     const changed=structuredClone(original);mutate(changed.projects[0]);
     assert.equal(upgradeDefaultSample(changed),changed);
   }
   const custom=newProject('利用者のプロジェクト');
   const mixed={...original,current:custom.id,projects:[...original.projects,custom]};
-  assert.equal(upgradeDefaultSample(mixed),mixed);
-  const existing=sample(), already={...original,projects:[...original.projects,existing]};
-  const result=upgradeDefaultSample(already);
-  assert.equal(result.projects.length,2);assert.equal(result.current,existing.id);
+  const cleaned=upgradeDefaultSample(mixed);
+  assert.equal(cleaned.current,custom.id);assert.deepEqual(cleaned.projects[0],custom);
+  assert.equal(cleaned.projects.length,2);assert.equal(cleaned.projects[1].name,'設定');
+});
+
+test('removes all pristine copies from both generations, retaining edited names, selection and order',async()=>{
+  const {upgradeDefaultSample}=await import('../dist/projects.js');
+  const base=await snapshotFixture(0), old=await snapshotFixture(1);
+  const duplicate=structuredClone(old);duplicate.id='duplicate-old-project';
+  const edited=structuredClone(old);edited.id='edited-coffee-project';edited.screens[0].nodes[0].x+=1;
+  const custom=newProject('北窓コーヒー'), other=newProject('別の制作'), settings=sample();
+  const source={defaultSampleRevision:2,current:edited.id,projects:[base,custom,old,edited,settings,duplicate,other],meta:'保持'};
+  const before=structuredClone(source);
+  const cleaned=upgradeDefaultSample(source);
+  assert.deepEqual(cleaned.projects,[custom,edited,settings,other]);assert.equal(cleaned.current,edited.id);
+  assert.equal(cleaned.meta,'保持');assert.deepEqual(source,before);assert.equal(upgradeDefaultSample(cleaned),cleaned);
+});
+
+test('invalid or ambiguous workspace data never triggers deletion',async()=>{
+  const {upgradeDefaultSample}=await import('../dist/projects.js');
+  const original=await legacyFixture(1);
+  for(const alter of [
+    w=>w.current='missing',w=>w.projects.push(structuredClone(w.projects[0])),
+    w=>w.projects[0].id='',w=>w.projects[0].screens[0].nodes=null,
+    w=>w.projects[0].screens[0].nodes[0]=null,w=>w.projects.push({id:'other',screens:[],version:1}),
+    w=>w.projects[0].screens[1].id=w.projects[0].screens[0].id
+  ]){
+    const invalid=structuredClone(original);alter(invalid);
+    const before=structuredClone(invalid);
+    assert.equal(upgradeDefaultSample(invalid),invalid);assert.deepEqual(invalid,before);
+  }
+});
+
+test('regular workspace and newly created Settings sample are unchanged',async()=>{
+  const {upgradeDefaultSample}=await import('../dist/projects.js');
+  const custom=newProject('制作中'), settings=sample();
+  const existing={current:custom.id,defaultSampleRevision:2,projects:[custom,settings]};
+  assert.equal(upgradeDefaultSample(existing),existing);
+  assert.equal(loadWorkspace().defaultSampleRevision,3);
 });
