@@ -444,14 +444,16 @@ let shellAnimation=null;
 let previewClosing=false;
 let previewLeaving=false;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-const ease='cubic-bezier(.22,.75,.26,1)';
+let previewMotion=null;
+let shellMorph=null;
+let previewAnchor=null;
 function clearNavigationMotion(){
   navigationAnimations.forEach(animation=>animation.cancel()); navigationAnimations=[];
   const frame=$('preview-phone').querySelector('.preview-frame');
   if(!frame)return;
   frame.querySelectorAll('.preview-outgoing,.preview-transition-chrome').forEach(node=>node.remove());
   frame.classList.remove('transitioning');
-  for(const node of frame.children)node.style.zIndex='';
+  for(const node of frame.children){node.style.zIndex='';if(node.classList.contains('device-wrap'))node.style.transform='';}
 }
 function keepPreviewChrome(frame,incoming){
   const device=incoming.querySelector('.device');
@@ -468,15 +470,12 @@ function slideScreens(frame,previous,incoming,direction){
   previous.inert=true;previous.setAttribute('aria-hidden','true');
   keepPreviewChrome(frame,incoming);
   const offset=direction==='push';
-  const options={duration:300,easing:ease,fill:'both'};
-  const incomingMotion=incoming.animate([{transform:'translateX('+(offset?100:-26)+'%)'},{transform:'translateX(0%)'}],options);
-  const outgoingMotion=previous.animate([{transform:'translateX(0%)'},{transform:'translateX('+(offset?-26:100)+'%)'}],options);
   if(!offset){previous.style.zIndex=2;incoming.style.zIndex=1;}
-  navigationAnimations=[incomingMotion,outgoingMotion];
-  Promise.allSettled(navigationAnimations.map(animation=>animation.finished)).then(()=>{
-    if(navigationAnimations[0]!==incomingMotion)return;
+  const motion=previewMotion.animatePreviewSlide(previous,incoming,offset);
+  navigationAnimations=[motion];
+  motion.finished.then(()=>{
+    if(navigationAnimations[0]!==motion)return;
     clearNavigationMotion();
-    incoming.style.zIndex='';
   });
 }
 function changeScreen(id) {
@@ -516,7 +515,7 @@ function renderPreview(direction) {
   if(!frame){frame=el('div','preview-frame');stage.replaceChildren(frame);}
   frame.style.width=phone.style.width;frame.style.height=phone.style.height;
   const previous=frame.firstElementChild;
-  if(previous&&['push','pop'].includes(direction)&&!reducedMotion.matches&&typeof phone.animate==='function'){
+  if(previous&&['push','pop'].includes(direction)&&!reducedMotion.matches&&previewMotion){
     frame.append(phone);slideScreens(frame,previous,phone,direction);
   }else frame.replaceChildren(phone);
   updateGlassState();
@@ -742,23 +741,40 @@ $('import-file').onchange = async event=>{
     showImportNote(error instanceof SyntaxError ? '有効なJSONファイルを選択してください' : error.message);
   }
 };
+function clearShellMotion(view) {
+  for(const property of ['transform','transform-origin','opacity','border-radius','overflow'])view.style.removeProperty(property);
+}
+function anchorForPreview(trigger) {
+  const node=trigger?.isConnected?trigger:(document.querySelector('.iris-preview-command')||$('play'));
+  const rect=node.getBoundingClientRect();
+  if(rect.width&&rect.height)return {x:rect.left,y:rect.top,width:rect.width,height:rect.height,radius:Math.min(rect.width,rect.height)/2};
+  const prior=previewAnchor;
+  if(prior)return prior;
+  return {x:innerWidth/2,y:0,width:1,height:1,radius:0};
+}
 function shellMotion(entering,complete){
   const view=$('preview-screen');
   shellAnimation?.cancel();shellAnimation=null;
-  if(reducedMotion.matches||typeof view.animate!=='function'){complete();return;}
-  const inFrames=[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'translateY(0px)'}];
-  const outFrames=[{opacity:1,transform:'translateY(0px)'},{opacity:0,transform:'translateY(12px)'}];
-  const animation=view.animate(entering?inFrames:outFrames,{duration:entering?260:230,easing:ease,fill:'both'});
+  if(reducedMotion.matches||!previewMotion){
+    shellMorph=previewMotion?.newPreviewMorph(entering?1:0)||null;
+    clearShellMotion(view);complete();return;
+  }
+  shellMorph??=previewMotion.newPreviewMorph(entering?0:1);
+  const animation=previewMotion.animatePreviewMorph(view,previewAnchor||anchorForPreview(),shellMorph,entering);
   shellAnimation=animation;
   animation.finished.then(()=>{
     if(shellAnimation!==animation)return;
-    shellAnimation=null;complete();animation.cancel();
-  },()=>{});
+    shellAnimation=null;clearShellMotion(view);complete();
+  });
 }
-function startPreview(recordHistory=true) {
-  closeMenus();closeContext(false);$('edit-menu').open=false;
+function startPreview(recordHistory=true,trigger) {
   const view=$('preview-screen');
   if(!view.hidden&&!previewClosing&&!previewLeaving)return;
+  if(view.hidden){
+    previewAnchor=anchorForPreview(trigger);
+    shellMorph=previewMotion?.newPreviewMorph(0)||null;
+  }
+  closeMenus();closeContext(false);$('edit-menu').open=false;
   shellAnimation?.cancel();shellAnimation=null;
   clearNavigationMotion();
   previewClosing=false;previewLeaving=false;
@@ -772,7 +788,7 @@ function startPreview(recordHistory=true) {
   $('close-preview').focus({preventScroll:true});
   shellMotion(true,()=>{});
 }
-$('play').onclick=()=>startPreview();
+$('play').onclick=event=>startPreview(true,event.currentTarget);
 $('preview-reset').onclick=()=>{
   if(previewClosing||previewLeaving)return;
   const moved=previewIds.length>1;
@@ -884,7 +900,9 @@ new ResizeObserver(()=>{const stage=$('preview-phone'),size=stage.clientWidth+'x
 
 
 // A failed optional renderer must not stop editing or hide the native toolbar.
-import('./glass-ui.js').then(({attachGlassToolbar})=>attachGlassToolbar({
+import('./glass-ui.js?v=2').then(module=>{
+  previewMotion=module;
+  return module.attachGlassToolbar({
   getSnapshot: ()=>glassSnapshot,
   subscribe: notify=>{
     glassListeners.add(notify);
@@ -898,6 +916,7 @@ import('./glass-ui.js').then(({attachGlassToolbar})=>attachGlassToolbar({
   importProject,
   exportProject: download,
   openPrompt: ()=>$('prompt').click(),
-  play: ()=>$('play').click(),
+  play: trigger=>startPreview(true,trigger),
   setPanel: name=>setPanel(name==='canvas'?'':name),
-})).catch(()=>{});
+});
+}).catch(()=>{});

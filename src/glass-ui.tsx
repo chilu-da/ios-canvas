@@ -25,7 +25,7 @@ type ToolbarBridge = {
   importProject(): void;
   exportProject(): void;
   openPrompt(): void;
-  play(): void;
+  play(trigger?: HTMLElement): void;
   setPanel(panel: Panel): void;
 };
 
@@ -84,7 +84,7 @@ function Toolbar({ bridge, hosts }: { bridge: ToolbarBridge; hosts: HTMLElement[
           <GlassDropdownMenuItem onSelect={bridge.openPrompt}>実装プロンプト</GlassDropdownMenuItem>
         </GlassDropdownMenuContent>
       </GlassDropdownMenu>
-      <GlassButton material="tinted" className="iris-glass-command iris-preview-command" size="sm" pull={false} iconPosition="start" icon={<Icon name="play" />} aria-label="プレビュー" onClick={bridge.play}>
+      <GlassButton material="tinted" className="iris-glass-command iris-preview-command" size="sm" pull={false} iconPosition="start" icon={<Icon name="play" />} aria-label="プレビュー" onClick={event=>bridge.play(event.currentTarget)}>
         <span className="action-label">プレビュー</span>
       </GlassButton>
     </>, actionHost)}
@@ -109,3 +109,5 @@ export function attachGlassToolbar(bridge: ToolbarBridge) {
   if (!root || hosts.some(host => !host)) return;
   createRoot(root).render(<RootBoundary><Toolbar bridge={bridge} hosts={hosts as HTMLElement[]} /></RootBoundary>);
 }
+
+export { newPreviewMorph, stepPreviewMorph, stepPreviewSlide, animatePreviewMorph, animatePreviewSlide } from './canvas-motion';
