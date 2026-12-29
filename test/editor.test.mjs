@@ -50,7 +50,7 @@ test('the static build serves locally bundled scripts from a GitHub Pages repo s
   const root = new URL('../dist/', import.meta.url);
   const index = await readFile(new URL('index.html',root),'utf8');
   const paths = [...index.matchAll(/(?:src|href)="([^"]+)"/g)].map(match=>match[1]);
-  assert.deepEqual(paths, ['./favicon.svg?v=2','./favicon.ico?v=714e2ef982','./favicon-714e2ef982-16.png','./favicon-714e2ef982-32.png','./favicon-714e2ef982-64.png','./favicon-714e2ef982-128.png','./apple-touch-icon.png?v=714e2ef982','style.css?v=7','glass-ui.css','editor.js?v=7']);
+  assert.deepEqual(paths, ['./favicon.svg?v=2','./favicon.ico?v=714e2ef982','./favicon-714e2ef982-16.png','./favicon-714e2ef982-32.png','./favicon-714e2ef982-64.png','./favicon-714e2ef982-128.png','./apple-touch-icon.png?v=714e2ef982','style.css?v=7','glass-ui.css','./glass-ui.js?v=2','editor.js?v=8']);
   for (const path of paths) assert.ok((await readFile(new URL(path,root))).byteLength);
   const editor = await readFile(new URL('editor.js',root),'utf8');
   assert.ok(editor.includes("import('./glass-ui.js?v=2')"));

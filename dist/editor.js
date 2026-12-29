@@ -445,6 +445,8 @@ let previewClosing=false;
 let previewLeaving=false;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let previewMotion=null;
+let previewMotionLoading=true;
+let queuedPreview=null;
 let shellMorph=null;
 let previewAnchor=null;
 function clearNavigationMotion(){
@@ -767,11 +769,11 @@ function shellMotion(entering,complete){
     shellAnimation=null;clearShellMotion(view);complete();
   });
 }
-function startPreview(recordHistory=true,trigger) {
+function startPreview(recordHistory=true,trigger,anchor) {
   const view=$('preview-screen');
   if(!view.hidden&&!previewClosing&&!previewLeaving)return;
   if(view.hidden){
-    previewAnchor=anchorForPreview(trigger);
+    previewAnchor=anchor||anchorForPreview(trigger);
     shellMorph=previewMotion?.newPreviewMorph(0)||null;
   }
   closeMenus();closeContext(false);$('edit-menu').open=false;
@@ -788,7 +790,30 @@ function startPreview(recordHistory=true,trigger) {
   $('close-preview').focus({preventScroll:true});
   shellMotion(true,()=>{});
 }
-$('play').onclick=event=>startPreview(true,event.currentTarget);
+function clearQueuedPreview(){
+  const queued=queuedPreview;
+  if(!queued)return null;
+  queuedPreview=null;
+  clearTimeout(queued.timer);
+  $('play').removeAttribute('aria-busy');
+  return queued;
+}
+function flushQueuedPreview(){
+  const queued=clearQueuedPreview();
+  if(queued&&history.state?.irisCanvasPreview)startPreview(false,null,queued.anchor);
+}
+function requestPreview(recordHistory=true,trigger){
+  if(queuedPreview||(recordHistory&&previewLeaving))return;
+  if(!previewMotionLoading||reducedMotion.matches)return startPreview(recordHistory,trigger);
+  if(!$('preview-screen').hidden)return startPreview(recordHistory,trigger);
+  const anchor=anchorForPreview(trigger);
+  // Reserve the history entry once while the preloaded module resolves. Back/Escape
+  // can cancel it before anything opens; an actual failed/stalled bundle falls back.
+  if(recordHistory)history.pushState({...history.state,irisCanvasPreview:true},'');
+  $('play').setAttribute('aria-busy','true');
+  queuedPreview={anchor,timer:setTimeout(flushQueuedPreview,5000)};
+}
+$('play').onclick=event=>requestPreview(true,event.currentTarget);
 $('preview-reset').onclick=()=>{
   if(previewClosing||previewLeaving)return;
   const moved=previewIds.length>1;
@@ -821,9 +846,16 @@ function leavePreview() {
 }
 if(history.state?.irisCanvasPreview){const state={...history.state};delete state.irisCanvasPreview;history.replaceState(state,'');}
 $('close-preview').onclick=leavePreview;
-window.addEventListener('popstate',event=>{if(event.state?.irisCanvasPreview)startPreview(false);else finishPreview();});
+window.addEventListener('popstate',event=>{
+  if(event.state?.irisCanvasPreview)requestPreview(false);
+  else{
+    clearQueuedPreview();
+    if($('preview-screen').hidden)previewLeaving=false;
+    else finishPreview();
+  }
+});
 reducedMotion.addEventListener?.('change',()=>{
-  if(reducedMotion.matches){for(const animation of navigationAnimations)animation.finish();shellAnimation?.finish();}
+  if(reducedMotion.matches){flushQueuedPreview();for(const animation of navigationAnimations)animation.finish();shellAnimation?.finish();}
 });
 $('prompt').onclick = ()=>{
   closeMenus();
@@ -849,6 +881,11 @@ for(const close of document.querySelectorAll('.panel-close')) close.onclick=()=>
 $('edit-menu').addEventListener('toggle',()=>{if(!$('edit-menu').open)closeMenus();});
 for (const btn of document.querySelectorAll('[data-panel]')) btn.onclick = ()=>setPanel(btn.getAttribute('aria-expanded')==='true'?'':btn.dataset.panel);
 document.addEventListener('keydown',event=>{
+  if(queuedPreview&&event.key==='Escape'){
+    event.preventDefault();clearQueuedPreview();
+    if(history.state?.irisCanvasPreview){previewLeaving=true;history.back();}
+    return;
+  }
   if (!$('preview-screen').hidden) {if(event.key==='Escape'){event.preventDefault();leavePreview();}return;}
   if (event.key==='Escape') {
     if($('edit-menu').open){closeMenus();$('edit-menu').open=false;$('edit-menu').querySelector('summary').focus();return;}
@@ -901,7 +938,7 @@ new ResizeObserver(()=>{const stage=$('preview-phone'),size=stage.clientWidth+'x
 
 // A failed optional renderer must not stop editing or hide the native toolbar.
 import('./glass-ui.js?v=2').then(module=>{
-  previewMotion=module;
+  previewMotion=module;previewMotionLoading=false;flushQueuedPreview();
   return module.attachGlassToolbar({
   getSnapshot: ()=>glassSnapshot,
   subscribe: notify=>{
@@ -916,7 +953,7 @@ import('./glass-ui.js?v=2').then(module=>{
   importProject,
   exportProject: download,
   openPrompt: ()=>$('prompt').click(),
-  play: trigger=>startPreview(true,trigger),
+  play: trigger=>requestPreview(true,trigger),
   setPanel: name=>setPanel(name==='canvas'?'':name),
 });
-}).catch(()=>{});
+}).catch(()=>{previewMotionLoading=false;flushQueuedPreview();});
