@@ -447,12 +447,26 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const ease='cubic-bezier(.22,.75,.26,1)';
 function clearNavigationMotion(){
   navigationAnimations.forEach(animation=>animation.cancel()); navigationAnimations=[];
-  $('preview-phone').querySelectorAll('.preview-outgoing').forEach(node=>node.remove());
-  for(const node of $('preview-phone').children)node.style.zIndex='';
+  const frame=$('preview-phone').querySelector('.preview-frame');
+  if(!frame)return;
+  frame.querySelectorAll('.preview-outgoing,.preview-transition-chrome').forEach(node=>node.remove());
+  frame.classList.remove('transitioning');
+  for(const node of frame.children)node.style.zIndex='';
 }
-function slideScreens(stage,previous,incoming,direction){
+function keepPreviewChrome(frame,incoming){
+  const device=incoming.querySelector('.device');
+  if(!device)return;
+  const overlay=el('div','device preview-transition-chrome');
+  overlay.style.cssText=device.style.cssText;
+  overlay.setAttribute('aria-hidden','true');overlay.inert=true;
+  if(device.querySelector('[data-appearance="ios-title"]'))overlay.classList.add('native-ios-chrome');
+  for(const element of device.querySelectorAll('.device-status,.home-indicator'))overlay.append(element.cloneNode(true));
+  frame.append(overlay);frame.classList.add('transitioning');
+}
+function slideScreens(frame,previous,incoming,direction){
   previous.classList.add('preview-outgoing');
   previous.inert=true;previous.setAttribute('aria-hidden','true');
+  keepPreviewChrome(frame,incoming);
   const offset=direction==='push';
   const options={duration:300,easing:ease,fill:'both'};
   const incomingMotion=incoming.animate([{transform:'translateX('+(offset?100:-26)+'%)'},{transform:'translateX(0%)'}],options);
@@ -498,10 +512,13 @@ function renderPreview(direction) {
     control.prepend(host);
     return {host,tinted:control.classList.contains('part-button')};
   });
-  const previous=stage.firstElementChild;
+  let frame=stage.querySelector('.preview-frame');
+  if(!frame){frame=el('div','preview-frame');stage.replaceChildren(frame);}
+  frame.style.width=phone.style.width;frame.style.height=phone.style.height;
+  const previous=frame.firstElementChild;
   if(previous&&['push','pop'].includes(direction)&&!reducedMotion.matches&&typeof phone.animate==='function'){
-    stage.append(phone);slideScreens(stage,previous,phone,direction);
-  }else stage.replaceChildren(phone);
+    frame.append(phone);slideScreens(frame,previous,phone,direction);
+  }else frame.replaceChildren(phone);
   updateGlassState();
 }
 function applyPan() {
