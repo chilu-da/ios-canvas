@@ -460,4 +460,9 @@ html[data-iris-glass=ready] .canvas-tools :is(#projects-button,#export-button,#p
 #preview-phone :is(.ios-back,.part-search[data-appearance=ios-search]){position:relative;isolation:isolate}
 html[data-iris-glass=ready] #preview-phone :is(.ios-back,.part-search[data-appearance=ios-search])>.device-glass-lens{background:rgba(255,255,255,.42);border-radius:inherit}
 #preview-phone :is(.ios-back,.part-search[data-appearance=ios-search]):has(>.device-glass-lens[data-glass-ready]){background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none}
-@media(prefers-reduced-motion:reduce){.preview-shell-glass-frame,.preview-glass-surface{display:none}}
+@media(prefers-reduced-motion:reduce){.preview-shell-glass-frame,.preview-glass-surface{display:none!important}}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  .preview-shell-glass-frame,.preview-glass-surface{display:none!important}
+  #preview-phone :is(.ios-back,.part-search[data-appearance=ios-search]):has(>.device-glass-lens[data-glass-ready]){background:Canvas;color:CanvasText;border:1px solid ButtonBorder}
+  #preview-phone .node-body[data-appearance="ios-search"] input,#preview-phone .node-body[data-appearance="ios-search"] input::placeholder{color:CanvasText}
+}
