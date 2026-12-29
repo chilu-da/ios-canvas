@@ -8,6 +8,10 @@ import {
 } from './components/liquid-glass/glass-dropdown-menu';
 import { GlassLayer } from './components/liquid-glass/glass-layer';
 import { GlassTabs } from './components/liquid-glass/glass-tabs';
+import { SURFACE_CARD } from './components/liquid-glass/glass-popup';
+
+// The popup's real card optics, using the engine's documented rounded Glisse bezel.
+const previewGlisseOptics = {...SURFACE_CARD.optics, bendMode:'bezel' as const, refraction:2, dispersion:.6, rimShine:1};
 
 type Panel = 'canvas' | 'left' | 'right';
 type Snapshot = {
@@ -15,7 +19,8 @@ type Snapshot = {
   projectName: string;
   projects: { id: string; name: string }[];
   panel: Panel;
-  previewLenses: {host: HTMLElement; tinted: boolean}[];
+  previewLenses: {host: HTMLElement; tinted: boolean; system?: boolean}[];
+  transitionGlass: {host: HTMLElement; kind: 'shell'|'slide'}[];
 };
 type ToolbarBridge = {
   getSnapshot(): Snapshot;
@@ -96,9 +101,15 @@ function Toolbar({ bridge, hosts }: { bridge: ToolbarBridge; hosts: HTMLElement[
           { value: 'right', label: 'プロパティ' },
         ]} />, panelHost)}
     {createPortal(<GlassLayer material="clear" tint={0.18} blur={0.45} swell={false} pull={false} />, zoomHost)}
-    {state.previewLenses.map(({ host, tinted }, index) => createPortal(
-      <GlassLayer material={tinted ? 'tinted' : 'clear'} tint={0.25} blur={0.35} swell={false} pull={false} />,
+    {state.previewLenses.map(({ host, tinted, system }, index) => createPortal(
+      <GlassLayer material={tinted ? 'tinted' : 'clear'} tint={system ? .35 : .25} blur={system ? 4 : .35}
+        optics={system ? previewGlisseOptics : undefined} swell={false} pull={false} />,
       host, String(index)))}
+    {state.transitionGlass.map(({host,kind})=>createPortal(
+      <GlassLayer {...SURFACE_CARD} material="clear" optics={previewGlisseOptics}
+        live={false} restHeight={64} backdrop={kind==='slide'?'.preview-frame':undefined}
+        swell={false} pull={false} except=".preview-glass-surface" />,
+      host, 'preview-glass-'+kind))}
   </>;
 }
 

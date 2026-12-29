@@ -22,6 +22,7 @@ let motion;
 let panel = 'canvas';
 let glassSnapshot;
 let previewLenses = [];
+let transitionGlass=[];
 const glassListeners = new Set();
 function updateGlassState() {
   glassSnapshot = {
@@ -30,6 +31,7 @@ function updateGlassState() {
     projects: workspace.projects.map(({id,name})=>({id,name})),
     panel,
     previewLenses,
+    transitionGlass,
   };
   for (const notify of glassListeners) notify();
 }
@@ -449,8 +451,30 @@ let previewMotionLoading=true;
 let queuedPreview=null;
 let shellMorph=null;
 let previewAnchor=null;
+let shellGlassFrame=null,shellGlass=null,slideGlass=null;
+function addTransitionGlass(container,kind){
+  const host=el('div','preview-glass-surface preview-glass-'+kind);
+  host.dataset.glassHost='';host.setAttribute('aria-hidden','true');host.inert=true;
+  container.append(host);transitionGlass=[...transitionGlass,{host,kind}];updateGlassState();return host;
+}
+function removeTransitionGlass(host){
+  if(!host)return;
+  transitionGlass=transitionGlass.filter(item=>item.host!==host);host.remove();updateGlassState();
+}
+function clearShellGlass(){
+  if(shellGlass){removeTransitionGlass(shellGlass);shellGlass=null;}
+  shellGlassFrame?.remove();shellGlassFrame=null;
+}
+function shellGlassHost(){
+  if(shellGlass?.isConnected)return shellGlass;
+  clearShellGlass();
+  shellGlassFrame=el('div','preview-shell-glass-frame');
+  shellGlassFrame.setAttribute('aria-hidden','true');shellGlassFrame.inert=true;
+  document.body.append(shellGlassFrame);shellGlass=addTransitionGlass(shellGlassFrame,'shell');return shellGlass;
+}
 function clearNavigationMotion(){
   navigationAnimations.forEach(animation=>animation.cancel()); navigationAnimations=[];
+  if(slideGlass){removeTransitionGlass(slideGlass);slideGlass=null;}
   const frame=$('preview-phone').querySelector('.preview-frame');
   if(!frame)return;
   frame.querySelectorAll('.preview-outgoing,.preview-transition-chrome').forEach(node=>node.remove());
@@ -473,7 +497,8 @@ function slideScreens(frame,previous,incoming,direction){
   keepPreviewChrome(frame,incoming);
   const offset=direction==='push';
   if(!offset){previous.style.zIndex=2;incoming.style.zIndex=1;}
-  const motion=previewMotion.animatePreviewSlide(previous,incoming,offset);
+  slideGlass=addTransitionGlass(frame,'slide');
+  const motion=previewMotion.animatePreviewSlide(previous,incoming,offset,slideGlass);
   navigationAnimations=[motion];
   motion.finished.then(()=>{
     if(navigationAnimations[0]!==motion)return;
@@ -506,12 +531,12 @@ function renderPreview(direction) {
       return previewToggles.get(node.id);
     }
   });
-  previewLenses = [...phone.querySelectorAll('.part-button,.nav-cap.phone-glass,.part-tabs,.part-actionButton,.part-bottomBar,.part-segmented')].slice(0, 10).map(control=>{
+  previewLenses = [...phone.querySelectorAll('.part-button,.nav-cap.phone-glass,.part-tabs,.part-actionButton,.part-bottomBar,.part-segmented,.ios-back,.part-search[data-appearance=ios-search]')].slice(0, 10).map(control=>{
     const host = el('span','device-glass-lens');
     host.dataset.glassHost = '';
     host.setAttribute('aria-hidden','true');
     control.prepend(host);
-    return {host,tinted:control.classList.contains('part-button')};
+    return {host,tinted:control.classList.contains('part-button'),system:control.matches('.ios-back,.part-search[data-appearance=ios-search]')};
   });
   let frame=stage.querySelector('.preview-frame');
   if(!frame){frame=el('div','preview-frame');stage.replaceChildren(frame);}
@@ -759,14 +784,14 @@ function shellMotion(entering,complete){
   shellAnimation?.cancel();shellAnimation=null;
   if(reducedMotion.matches||!previewMotion){
     shellMorph=previewMotion?.newPreviewMorph(entering?1:0)||null;
-    clearShellMotion(view);complete();return;
+    clearShellMotion(view);clearShellGlass();complete();return;
   }
   shellMorph??=previewMotion.newPreviewMorph(entering?0:1);
-  const animation=previewMotion.animatePreviewMorph(view,previewAnchor||anchorForPreview(),shellMorph,entering);
+  const animation=previewMotion.animatePreviewMorph(view,previewAnchor||anchorForPreview(),shellMorph,entering,shellGlassHost());
   shellAnimation=animation;
   animation.finished.then(()=>{
     if(shellAnimation!==animation)return;
-    shellAnimation=null;clearShellMotion(view);complete();
+    shellAnimation=null;clearShellMotion(view);clearShellGlass();complete();
   });
 }
 function startPreview(recordHistory=true,trigger,anchor) {
@@ -937,7 +962,7 @@ new ResizeObserver(()=>{const stage=$('preview-phone'),size=stage.clientWidth+'x
 
 
 // A failed optional renderer must not stop editing or hide the native toolbar.
-import('./glass-ui.js?v=2').then(module=>{
+import('./glass-ui.js?v=4').then(module=>{
   previewMotion=module;previewMotionLoading=false;flushQueuedPreview();
   return module.attachGlassToolbar({
   getSnapshot: ()=>glassSnapshot,

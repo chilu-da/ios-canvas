@@ -52,3 +52,11 @@ test('preview delegates to the same bundled spring engine, preserving clipping a
   assert.match(css,/\.preview-frame\{[^}]*overflow:hidden/);
   assert.match(adapter,/engine\.drive\(tick\)/);assert.match(adapter,/stepSpring\(state,target,SPRINGS\.slide,dt\)/);
 });
+
+test('preview uses the real GlassLayer optics and removes temporary hosts',async()=>{
+  const editor=await readFile(new URL('../dist/editor.js',import.meta.url),'utf8');
+  const bridge=await readFile(new URL('../src/glass-ui.tsx',import.meta.url),'utf8');
+  const adapter=await readFile(new URL('../src/canvas-motion.ts',import.meta.url),'utf8');
+  assert.match(bridge,/SURFACE_CARD.*bendMode:'bezel'/);assert.match(bridge,/state.transitionGlass.map/);assert.match(bridge,/<GlassLayer \{\.\.\.SURFACE_CARD\} material="clear"/);
+  assert.match(editor,/removeTransitionGlass\(slideGlass\)/);assert.match(editor,/clearShellGlass\(\)/);assert.match(adapter,/glass-measure/);assert.match(adapter,/Math.max\(dt,\(now-lastTick\)\/1000\)/);assert.match(adapter,/setTimeout\(finish,1800\)/);
+});
